@@ -111,6 +111,7 @@
     if (id === 'tabLetters') renderLetters();
     if (id === 'tabSettings' && !settingsDirty()) renderSettings();
     if (id === 'tabChat') scrollBottom();
+    if (id === 'tabRoom' && window.Room) { Room.mount($('#roomBody')); Room.show(); }
   }
   $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { goTab(b.dataset.tab); }); });
 
@@ -968,6 +969,12 @@
     renderChat(false);
     armWait();
   }
+  // 방 꾸미기(room.js)에서 쓰는 것들
+  window.EveApp = {
+    toast: toast, err: handleErr,
+    draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
+  };
+  $('#roomShow').addEventListener('click', function () { if (window.Room) Room.showEve(); });
   autosize();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   boot();

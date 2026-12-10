@@ -443,6 +443,16 @@ def limit_rare(store, cfg, parts):
     return out or parts
 
 
+# ---------------------------------------------------------------- 펜트하우스 (사이트의 '방' 탭에서 꾸민 모습)
+def room_note():
+    try:
+        r = load('data/room.json', None) or {}
+    except Exception:
+        return ''
+    t = str(r.get('summary') or '').strip()
+    return f"# 펜트하우스 지금 모습 (하영이 '방' 탭에서 꾸미는 중)\n{clip(t, 400)}\n\n" if t else ''
+
+
 # ---------------------------------------------------------------- AI 이모지 반응
 REACT_LINE = re.compile(r'^\s*#\s*반응\s*[:：]\s*(\d+)\s*(\S{1,8})\s*$', re.M)
 
@@ -500,7 +510,7 @@ def make_chat(store, cfg):
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}이(가) 메시지를 보냈어. 이어서 답장해.\n\n") +
               f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
               f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n" +
-              gap_note(store, cfg, pending[0]['at']) +
+              gap_note(store, cfg, pending[0]['at']) + room_note() +
               f"# 대화 (마지막이 방금 온 메시지)\n{history(store, cfg)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n" +
@@ -631,7 +641,7 @@ def make_nudge(store, cfg):
                        f"{u}은(는) 아직 아무 말이 없어. 네가 먼저 메신저로 연락해.\n") +
               ("- 마지막 메시지가 네 쪽이었어. 답이 없었던 걸 너답게 자연스럽게 의식해도 좋아.\n" if mine_last else '') +
               "- 지금 시각, 기억, 최근 대화를 보고 자연스러운 이유로 연락해 (안부, 하던 얘기 이어 가기, 보고 싶다는 말, 지금 뭐 하는지 등).\n\n"
-              f"# 기억\n{memory(store)}\n\n"
+              f"# 기억\n{memory(store)}\n\n" + room_note() +
               f"# 최근 대화\n{history(store, cfg, n=20, days=2)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"

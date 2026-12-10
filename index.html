@@ -44,6 +44,12 @@
     <div class="scroll" id="lBody"></div>
   </section>
 
+  <!-- 펜트하우스 -->
+  <section class="tab" id="tabRoom">
+    <header class="bar"><b class="bar-title">펜트하우스 · 32층</b><button class="mini" id="roomShow">이브에게 보여주기</button></header>
+    <div class="scroll room" id="roomBody"></div>
+  </section>
+
   <!-- 설정 -->
   <section class="tab" id="tabSettings">
     <header class="bar"><b class="bar-title">설정</b></header>
@@ -54,6 +60,7 @@
   <nav class="tabs">
     <button data-tab="tabChat" class="on"><span>💬</span>채팅</button>
     <button data-tab="tabLetters"><span>✉️</span>편지</button>
+    <button data-tab="tabRoom"><span>🛋️</span>방</button>
     <button data-tab="tabSettings"><span>⚙️</span>설정</button>
   </nav>
 </div>
@@ -69,6 +76,7 @@
 <div id="toast"></div>
 
 <script src="core.js"></script>
+<script src="room.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
