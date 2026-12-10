@@ -1,0 +1,64 @@
+# 채팅 답장 — 메시지를 보내면 사이트가 바로 이걸 부름. 서버에서 '답장 기다리는 시간'만큼 기다렸다가 답장해서,
+# 보내고 앱을 닫거나 다른 앱으로 가도 답이 옴. 기다리는 동안 메시지를 또 보내면 앞의 실행은 취소되고 새로 기다림.
+name: reply
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reply
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+      GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+      VAULT_KEY: ${{ secrets.VAULT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q cryptography
+
+      - name: 기다리기
+        run: python .github/scripts/ai.py wait
+
+      - name: 만들기
+        run: |
+          git fetch -q origin "$GITHUB_REF_NAME"
+          git reset -q --hard FETCH_HEAD
+          python .github/scripts/ai.py chat --out "$RUNNER_TEMP/patch.json"
+
+      - name: 저장
+        run: |
+          [ -f "$RUNNER_TEMP/patch.json" ] || { echo '저장할 것 없음'; exit 0; }
+          git config user.name 'ai-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for i in 1 2 3 4 5; do
+            git fetch -q origin "$GITHUB_REF_NAME"
+            git reset -q --hard FETCH_HEAD
+            python .github/scripts/ai.py apply "$RUNNER_TEMP/patch.json"
+            git add data
+            git diff --cached --quiet && { echo '바뀐 것 없음'; exit 0; }
+            git commit -q -m "AI: chat"
+            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 3))
+          done
+          exit 1
+
+      - name: 알림
+        continue-on-error: true
+        run: |
+          [ -f "$RUNNER_TEMP/patch.json" ] || exit 0
+          python -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('push') else 1)" "$RUNNER_TEMP/patch.json" || { echo '보낼 알림 없음'; exit 0; }
+          pip install -q pywebpush
+          python .github/scripts/ai.py push "$RUNNER_TEMP/patch.json"

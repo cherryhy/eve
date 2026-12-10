@@ -184,7 +184,7 @@
     store = d;
   }
   async function reload(quiet) {
-    try { await loadAll(); renderChat(); if ($('#tabLetters').classList.contains('on')) renderLetters(); if (!quiet) toast('새로 불러왔어요', 1200); }
+    try { await loadAll(); renderChat(); armWait(); if ($('#tabLetters').classList.contains('on')) renderLetters(); if (!quiet) toast('새로 불러왔어요', 1200); }
     catch (e) { handleErr(e); }
   }
   var avatarURL = '';
@@ -252,7 +252,7 @@
   function updateBusy() {
     var s = '';
     if (busyWith('chat')) s = '답장 중…';
-    else if (sendTimer && unanswered().length) s = '읽는 중…';
+    else if (unanswered().length && !chatFailed && ageMs(unanswered().slice(-1)[0].at) < waitMs() + 6 * 60 * 1000) s = Date.now() < lastMineAt() + waitMs() ? '읽는 중…' : '답장 중…';
     else if (busyWith('letter')) s = '편지 쓰는 중…';
     else if (busyWith('reply')) s = '답글 쓰는 중…';
     else if (busyWith('memory')) s = '기억 정리 중…';
@@ -308,13 +308,31 @@
   function waitMs() { var v = Number(C('reply_wait')); return Math.max(1, isNaN(v) ? 4 : v) * 1000; }
   function waitLabel() { var s = waitMs() / 1000; return s >= 60 ? (Math.round(s / 6) / 10) + '분' : s + '초'; }
   function lastMineAt() { var p = unanswered(); return p.length ? Date.parse(p[p.length - 1].at) || 0 : 0; }
-  function armWait() {                 // 마지막 내 메시지 뒤 설정한 시간만큼 기다렸다 답장 (앱을 다시 열어도 이어서)
+  // 답장: 서버(reply.yml)가 '답장 기다리는 시간'만큼 기다렸다 씀 → 보내고 앱을 닫아도 답이 옴
+  var firedFor = '', watchT = null;
+  function armWait() {
     clearTimeout(sendTimer); sendTimer = null;
-    if (!unanswered().length || busyWith('chat') || chatFailed) return;
+    var p = unanswered();
+    if (!p.length || busyWith('chat') || chatFailed) { updateBusy(); return; }
+    var last = p[p.length - 1];
+    if (firedFor !== last.id && ageMs(last.at) < 24 * 3600 * 1000) {
+      firedFor = last.id;
+      Core.fire('reply.yml').catch(function () {          // 못 걸었으면 예전처럼 이 화면에서 기다렸다 답장
+        firedFor = '';
+        sendTimer = setTimeout(runChat, Math.max(0, lastMineAt() + waitMs() - Date.now()));
+      });
+    }
+    watchReply(); updateBusy();
+  }
+  function watchReply() {               // 화면을 보고 있을 땐 답장이 왔는지 가끔 확인
+    clearTimeout(watchT);
+    if (!unanswered().length) return;
     var left = lastMineAt() + waitMs() - Date.now();
-    if (left < -3 * 60 * 1000) return;           // 오래전 일이면 ↻ 버튼으로
-    sendTimer = setTimeout(runChat, Math.max(0, left));
-    updateBusy();
+    if (left < -10 * 60 * 1000) return;
+    watchT = setTimeout(async function () {
+      if (!document.hidden && !AI.running) { try { await loadAll(); renderChat(); } catch (e) {} }
+      updateBusy(); watchReply();
+    }, left > 0 ? Math.min(left + 20000, 60000) : 15000);
   }
   function unanswered() {    // AI 가 아직 답하지 않은 내 메시지 (OOC 만 있던 것은 빼고)
     var upto = store.answered_upto || '';
@@ -331,7 +349,7 @@
     var retryId = null;
     if (!typing && pend.length) {
       var lastMine = pend[pend.length - 1];
-      if (chatFailed || ageMs(lastMine.at) > waitMs() + 3 * 60 * 1000) retryId = lastMine.id;
+      if (chatFailed || ageMs(lastMine.at) > waitMs() + 6 * 60 * 1000) retryId = lastMine.id;
     }
     var h = start > 0 ? '<div class="more">위로 올리면 더 보여요</div>' : '';
     h += bubblesHTML(rows, { retryId: retryId });

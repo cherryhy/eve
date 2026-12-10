@@ -565,6 +565,23 @@ def take_react(text, pending):
     return text, {pending[i]['id']: e}
 
 
+# ---------------------------------------------------------------- 서버에서 기다렸다 답장 (앱을 닫거나 딴 데 가도)
+def wait_for_reply(store, cfg):
+    upto = store.get('answered_upto') or ''
+    pending = [r for r in store['view'] if r['from'] == 'me' and r['at'] > upto]
+    if not pending:
+        print('답할 메시지가 없어요.')
+        return
+    try:
+        due = datetime.fromisoformat(max(r['at'] for r in pending)) + timedelta(seconds=float(C(cfg, 'reply_wait') or 4))
+        sec = (due - now()).total_seconds()
+    except ValueError:
+        sec = 0
+    sec = max(0, min(sec, 540))                  # 최대 9분
+    print(f'{int(sec)}초 기다렸다가 답장해요. (그 사이 메시지를 또 보내면 이 실행은 취소되고 새로 기다려요)')
+    time.sleep(sec)
+
+
 # ---------------------------------------------------------------- 내 메시지에 답장
 def new_photos(store, pending):
     out = []
@@ -820,7 +837,15 @@ def make_nudge(store, cfg):
         print('아직 대화가 없어요.')
         return None
     upto = store.get('answered_upto') or ''
-    if any(r['from'] == 'me' and r['at'] > upto for r in store['view']):
+    left = [r for r in store['view'] if r['from'] == 'me' and r['at'] > upto]
+    if left:                                     # 답 못 받은 메시지가 오래 남아 있으면 (앱이 꺼져서 등) 선톡 대신 답장
+        try:
+            late = (now() - datetime.fromisoformat(max(r['at'] for r in left))).total_seconds()
+        except ValueError:
+            late = 0
+        if late > float(C(cfg, 'reply_wait') or 4) + 600:
+            print('오래 기다린 메시지가 있어서 답장해요.')
+            return make_chat(store, cfg)
         print('답 안 한 메시지가 있어서 선톡은 건너뜀.')
         return None
     t = now()
@@ -953,7 +978,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'wait', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -993,6 +1018,9 @@ def main():
             return
         sys.exit(f'{CONFIG} 를 읽지 못했어요. 사이트 설정에서 먼저 저장해 주세요.')
     store = load_store()
+    if a.mode == 'wait':                         # reply.yml: 마지막 내 메시지 뒤 '답장 기다리는 시간'이 될 때까지 서버에서 기다림
+        wait_for_reply(store, cfg)
+        return
     if a.mode == 'chat':
         patch = make_chat(store, cfg)
     elif a.mode == 'letter':

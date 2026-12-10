@@ -178,6 +178,11 @@
         return 'timeout';
     }
 
+    // 실행만 걸어 두고 기다리지 않음 (reply.yml: 서버가 알아서 기다렸다 답장)
+    async function fire(workflow, inputs) {
+        await api('/actions/workflows/' + workflow + '/dispatches', { method: 'POST', body: { ref: BRANCH, inputs: inputs || {} } });
+    }
+
     // AI가 저장한 뒤 바로 읽으면 옛 파일이 올 때가 있음 → updated_at 이 바뀔 때까지 몇 번 더
     async function reloadUntilChanged(p, fallback, oldStamp, tries) {
         var cur;
@@ -195,6 +200,6 @@
         seal: seal, unseal: unseal, b64: b64, unb64: unb64,
         api: api, readJSON: readJSON, modifyJSON: modifyJSON,
         uploadImage: uploadImage, imageURL: imageURL,
-        runAI: runAI, reloadUntilChanged: reloadUntilChanged
+        runAI: runAI, fire: fire, reloadUntilChanged: reloadUntilChanged
     };
 })(typeof window !== 'undefined' ? window : globalThis);
