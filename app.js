@@ -111,7 +111,7 @@
     if (id === 'tabLetters') renderLetters();
     if (id === 'tabSettings' && !settingsDirty()) renderSettings();
     if (id === 'tabChat') scrollBottom();
-    if (id === 'tabRoom' && window.Room) { Room.mount($('#roomBody')); Room.show(); }
+    if (id === 'tabRoom' && window.Room) { Room.mount($('#roomBody')); Room.show(); Pet.mount($('#petBody')); Pet.show(); }
     if (id === 'tabMem' && window.Memories) { Memories.mount($('#memBody')); Memories.show(); QA.mount($('#qaBody')); QA.show(); }
   }
   $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { goTab(b.dataset.tab); }); });
@@ -979,7 +979,11 @@
     ai: function (mode, inputs) { return requestAI(mode, inputs); }, busy: function (mode, key) { return busyWith(mode, key); },
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };
-  $('#roomShow').addEventListener('click', function () { if (window.Room) Room.showEve(); });
+  document.querySelector('#tabRoom .seg').addEventListener('click', function (e) {    // 방 탭: 펜트하우스 / 우리 아기
+    var b = e.target.closest('[data-sub]'); if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    $('#roomBody').classList.toggle('hide', b.dataset.sub !== 'room'); $('#petBody').classList.toggle('hide', b.dataset.sub !== 'pet');
+  });
   document.querySelector('#tabMem .seg').addEventListener('click', function (e) {     // 추억 탭: 오늘의 문답 / 추억 · 기념일
     var b = e.target.closest('[data-sub]'); if (!b) return;
     Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });

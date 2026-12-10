@@ -175,11 +175,12 @@
     if (!st) { root.innerHTML = '<div class="empty">펜트하우스 불러오는 중…</div>'; return; }
     var selIt = st.items.filter(function (x) { return x.id === sel; })[0];
     root.innerHTML = giftHTML() +
-      '<div class="rstage" id="rStage">' + roomSVG() + '<div class="ritems" id="rItems">' + st.items.map(itemHTML).join('') + '</div></div>' +
+      '<div class="rstage" id="rStage">' + roomSVG() + '<div class="ritems" id="rItems">' + st.items.map(itemHTML).join('') + '</div>' + (window.Pet ? Pet.sprite() : '') + '</div>' +
       '<div class="rtool' + (selIt ? '' : ' idle') + '"><button data-act="undo" class="undo"' + (hist.length ? '' : ' disabled') + ' aria-label="되돌리기">↩</button>' + (selIt ?
         '<b>' + esc(nameOf(selIt)) + '</b><button data-act="small" aria-label="작게">－</button><button data-act="big" aria-label="크게">＋</button><button data-act="flip">뒤집기</button><button data-act="dup">하나 더</button><button data-act="del" class="danger">빼기</button>' :
         '<span>물건을 눌러 고르고, 끌어서 옮겨요</span><button data-act="theme">벽 · 바닥</button>') + '</div>' +
       (showPicker ? themeHTML() : catalogHTML()) +
+      '<button class="btn sub rshow" data-act="showEve">이브에게 보여주기</button>' +
       '<div class="rsave" id="rSave">' + (saving ? '저장 중…' : '자동 저장돼요') + '</div>';
   }
   function catalogHTML() {
@@ -263,6 +264,7 @@
       if (b.dataset.floor) { snap(); st.floor = b.dataset.floor; render(); changed(); return; }
       var a = b.dataset.act;
       if (a === 'undo') { undo(); return; }
+      if (a === 'showEve') { showEve(); return; }
       if (a === 'theme') { sel = null; showPicker = true; render(); return; }
       if (a === 'themeDone') { showPicker = false; render(); return; }
       if (!it) return;
@@ -310,6 +312,7 @@
     show: function () { load(); render(); },
     showEve: showEve,
     unlock: unlock,
+    refreshPet: function () { if (root && st && !drag) render(); },
     item: function (k) { return I[k]; }
   };
 })();

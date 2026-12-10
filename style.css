@@ -445,3 +445,38 @@ a { color: #7fc4ff; }
 .qpast p { margin: 8px 0 0; line-height: 1.55; } .qpast p b { font-size: .8em; color: var(--sub); margin-right: 4px; }
 .more-q { display: block; margin: 6px auto 0; }
 .seg { flex: 1; } .seg button { flex: 1; white-space: nowrap; padding: 0 8px; }
+
+/* ==== 우리 아기 ==== */
+#petBody { padding: 12px 14px 30px; }
+.pstage { position: relative; width: 100%; aspect-ratio: 5 / 3; border-radius: 20px; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.pbg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pchar { position: absolute; left: 50%; bottom: 4%; width: 52%; transform: translateX(-50%); }
+.petsvg { display: block; width: 100%; height: auto; overflow: visible; animation: pbob 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.petsvg.wobble { animation: pwob 1.2s ease-in-out infinite; }
+.petsvg.hearts { animation: phop .5s ease-out 3; }
+.petsvg.munch { animation: pmunch .25s ease-in-out 6; }
+@keyframes pbob { 50% { transform: translateY(-3%) scaleY(1.02); } }
+@keyframes pwob { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes phop { 50% { transform: translateY(-10%); } }
+@keyframes pmunch { 50% { transform: scaleY(.94); } }
+.zz text { animation: pzz 2s ease-in-out infinite; } .zz text + text { animation-delay: .6s; }
+@keyframes pzz { 50% { opacity: .3; transform: translateY(-4px); } }
+.phearts { position: absolute; left: 50%; top: 18%; } .phearts i { position: absolute; font-style: normal; color: #ff8fbd; font-size: 22px; animation: pheart 1.5s ease-out forwards; }
+.phearts i:nth-child(2) { left: -30px; animation-delay: .2s; } .phearts i:nth-child(3) { left: 28px; animation-delay: .4s; }
+@keyframes pheart { from { opacity: 0; transform: translateY(20px) scale(.6); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-40px) scale(1.1); } }
+.pinfo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 2px 8px; }
+.pinfo b { display: block; font-size: 1.15em; } .pinfo span { font-size: .8em; color: var(--sub); }
+.pbar { height: 10px; border-radius: 6px; background: var(--field); overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #9fd3ff, #ff9ec6); transition: width .6s; }
+.pnext { font-size: .76em; color: var(--sub); margin: 6px 2px 14px; }
+.pacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.pacts button { border: 0; border-radius: 14px; min-height: 52px; background: var(--me); color: var(--me-text); font-weight: 700; font-size: .92em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.pacts button:disabled { background: var(--card); color: var(--sub); font-weight: 400; }
+.pacts small { font-size: .74em; }
+.plog { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: var(--card); border-radius: 10px; margin-bottom: 5px; font-size: .86em; }
+.plog span { font-size: .72em; font-weight: 700; padding: 2px 7px; border-radius: 8px; background: var(--me); color: var(--me-text); }
+.plog.eve span { background: var(--ai); color: var(--ai-text); }
+.plog i { margin-left: auto; font-style: normal; font-size: .76em; color: var(--sub); }
+.rpet { position: absolute; left: 14%; bottom: 3%; width: 16%; z-index: 990; pointer-events: none; animation: rwander 14s ease-in-out infinite; }
+@keyframes rwander { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(150%); } 50% { transform: translateX(150%) scaleX(-1); } 95% { transform: translateX(0) scaleX(-1); } }
+.rshow { margin-top: 12px; }
