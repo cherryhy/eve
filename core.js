@@ -3,7 +3,7 @@
    - 데이터: data/config.json (설정), data/chat.json (대화·편지·기억), data/images/*.enc (사진)
    - 모든 data/ 파일은 "ENC1." + base64(iv 12바이트 + AES-256-GCM 암호문) 한 줄 글자
      (.github/scripts/ai.py 와 같은 방식 — 둘 중 하나만 바꾸면 안 됨)
-   - 이 기기에 저장: GitHub 토큰(localStorage 'gh_token'), 열쇠(localStorage 'vault_key')
+   - 이 기기에 저장: GitHub 토큰(localStorage 'eve.gh_token'), 열쇠(localStorage 'eve.vault_key') — talk 와 안 섞이게
    ========================================================================== */
 (function (g) {
     'use strict';
@@ -29,8 +29,8 @@
             if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
         } catch (e) { return ''; }
     }
-    var token = function (v) { return ls('gh_token', v); };
-    var keyText = function (v) { return ls('vault_key', v); };
+    var token = function (v) { return ls('eve.gh_token', v); };   // talk 와 같은 주소(github.io)라 이름을 따로 씀
+    var keyText = function (v) { return ls('eve.vault_key', v); };
 
     // ---------------------------------------------------------------- base64
     function b64(u8) {
