@@ -70,10 +70,23 @@
     shown: [], gifts: { got: [], last: '' }
   };
 
+  var hist = [];   // 되돌리기용: 바꾸기 직전 모습들 (최근 30번)
   var st = null, sel = null, cat = 'furn', reveal = null, loaded = false, loading = null, saveT = null, saving = false, again = false, showPicker = false;
   var root = null;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function shot() { return clone({ items: st.items, wall: st.wall, floor: st.floor }); }
+  function snap(pre) { hist.push(pre || shot()); if (hist.length > 30) hist.shift(); }
+  function undo() {
+    var p = hist.pop(); if (!p) return;
+    st.items = p.items; st.wall = p.wall; st.floor = p.floor;
+    if (!st.items.some(function (x) { return x.id === sel; })) sel = null;
+    render(); changed();
+  }
+  function corner(k) {                // 처음 놓을 땐 오른쪽 아래 구석 (벽에 거는 건 벽 오른쪽 위)
+    var d = I[k], half = d.w / 2;
+    return { x: Math.round(Math.max(half + 2, 98 - half) * 10) / 10, y: d.t === 'wall' ? 22 : 98 };
+  }
   function nameOf(it) { return (I[it.k] || {}).n || it.k; }
   function names() {
     var m = {};
@@ -141,7 +154,7 @@
     var selIt = st.items.filter(function (x) { return x.id === sel; })[0];
     root.innerHTML = giftHTML() +
       '<div class="rstage" id="rStage">' + roomSVG() + '<div class="ritems" id="rItems">' + st.items.map(itemHTML).join('') + '</div></div>' +
-      '<div class="rtool' + (selIt ? '' : ' idle') + '">' + (selIt ?
+      '<div class="rtool' + (selIt ? '' : ' idle') + '"><button data-act="undo" class="undo"' + (hist.length ? '' : ' disabled') + ' aria-label="되돌리기">↩</button>' + (selIt ?
         '<b>' + esc(nameOf(selIt)) + '</b><button data-act="small" aria-label="작게">－</button><button data-act="big" aria-label="크게">＋</button><button data-act="flip">뒤집기</button><button data-act="dup">하나 더</button><button data-act="del" class="danger">빼기</button>' :
         '<span>물건을 눌러 고르고, 끌어서 옮겨요</span><button data-act="theme">벽 · 바닥</button>') + '</div>' +
       (showPicker ? themeHTML() : catalogHTML()) +
@@ -194,7 +207,7 @@
       var stage = $('#rStage').getBoundingClientRect(), it = st.items.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!it) return;
       e.preventDefault();
       if (sel !== it.id) { sel = it.id; render(); el = root.querySelector('.it[data-id="' + it.id + '"]'); }
-      drag = { it: it, el: el, r: stage, dx: (e.clientX - stage.left) / stage.width * 100 - it.x, dy: (e.clientY - stage.top) / stage.height * 100 - it.y, moved: false };
+      drag = { pre: shot(), it: it, el: el, r: stage, dx: (e.clientX - stage.left) / stage.width * 100 - it.x, dy: (e.clientY - stage.top) / stage.height * 100 - it.y, moved: false };
       try { el.setPointerCapture(e.pointerId); } catch (er) {}
     });
     root.addEventListener('pointermove', function (e) {
@@ -207,7 +220,7 @@
       if (!t) drag.el.style.zIndex = 10 + Math.round(drag.it.y * 10);
       drag.moved = true;
     });
-    var end = function () { if (drag && drag.moved) changed(); drag = null; };
+    var end = function () { if (drag && drag.moved) { snap(drag.pre); changed(); var u = root.querySelector('.undo'); if (u) u.disabled = false; } drag = null; };
     root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button');
@@ -217,17 +230,19 @@
       if (b.dataset.cat) { cat = b.dataset.cat; render(); return; }
       if (b.dataset.add) {
         var d = I[b.dataset.add];
-        var n = { id: uid(), k: b.dataset.add, x: 50 + (Math.random() * 16 - 8), y: d.t === 'wall' ? 24 : d.t === 'rug' ? 90 : 78 + Math.random() * 8, s: 1, f: 0 };
-        st.items.push(n); sel = n.id; render(); changed();
+        var c0 = corner(b.dataset.add), n = { id: uid(), k: b.dataset.add, x: c0.x, y: c0.y, s: 1, f: 0 };
+        snap(); st.items.push(n); sel = n.id; render(); changed();
         if (window.EveApp) EveApp.toast(d.n + ' 놓았어요', 1000);
         return;
       }
-      if (b.dataset.wall) { st.wall = b.dataset.wall; render(); changed(); return; }
-      if (b.dataset.floor) { st.floor = b.dataset.floor; render(); changed(); return; }
+      if (b.dataset.wall) { snap(); st.wall = b.dataset.wall; render(); changed(); return; }
+      if (b.dataset.floor) { snap(); st.floor = b.dataset.floor; render(); changed(); return; }
       var a = b.dataset.act;
+      if (a === 'undo') { undo(); return; }
       if (a === 'theme') { sel = null; showPicker = true; render(); return; }
       if (a === 'themeDone') { showPicker = false; render(); return; }
       if (!it) return;
+      snap();
       if (a === 'small') it.s = Math.max(.5, Math.round((it.s - .1) * 10) / 10);
       if (a === 'big') it.s = Math.min(2, Math.round((it.s + .1) * 10) / 10);
       if (a === 'flip') it.f = it.f ? 0 : 1;
@@ -246,8 +261,8 @@
     if (!reveal) return;
     var k = reveal, d = I[k];
     if (a === 'place') {
-      var n = { id: uid(), k: k, x: 50, y: d.t === 'wall' ? 24 : 82, s: 1, f: 0 };
-      st.items.push(n); sel = n.id; reveal = null; render(); changed();
+      var c0 = corner(k), n = { id: uid(), k: k, x: c0.x, y: c0.y, s: 1, f: 0 };
+      snap(); st.items.push(n); sel = n.id; reveal = null; render(); changed();
     } else if (a === 'thank') {
       reveal = null; render();
       if (window.EveApp) EveApp.draft('(선물 열어 봄) 이온! ' + d.n + ' 받았어요. 고마워요 🦊');
