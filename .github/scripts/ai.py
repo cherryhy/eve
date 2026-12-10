@@ -15,6 +15,7 @@ import argparse
 import base64
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -653,19 +654,22 @@ def make_chat(store, cfg):
               f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}")
     if imgs:
         prompt += fix_josa(f'\n- {u}이(가) 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.')
-    can_react = react_ok(store, cfg)
+    can_react = react_ok(store, cfg) and random.random() < 0.4      # 이번에 반응을 달지는 코드가 정함 (모델에 맡기면 거의 안 닮)
+    print('이모지 반응: ' + ('이번에 달기' if can_react else ('꺼짐' if not C(cfg, 'react_on') else '이번엔 안 닮')))
     can_stk = sticker_ok(store)
     if can_stk:
         prompt += ("\n- 아주 가끔(대화 열 번에 한 번쯤), 정말 어울릴 때만 백호 이모티콘을 하나 보낼 수 있어. 그럴 때만 답장 맨 마지막 줄에 '#이모티콘: 이름'. 대부분은 보내지 마.\n  "
                    + ' / '.join(f'{k} = {v[1]}' for k, v in STICKERS.items() if k.startswith('tiger')))
     if can_react:
         nums = '\n'.join(f"{i + 1}. {clip(r.get('text') or ('(이모티콘: ' + STICKERS.get(r['stk'], ('', ''))[0] + ')' if r.get('stk') else '(사진)'), 60)}" for i, r in enumerate(pending[-6:]))
-        prompt += fix_josa(f"\n- 아주 가끔(대화 서너 번에 한 번쯤), {u}의 메시지에 정말 마음이 움직였을 때만 그 말풍선에 이모지 반응을 하나 달 수 있어. "
-                           f"그럴 때만 답장 맨 마지막 줄에 '#반응: 번호 이모지' 형식으로 써 (예: #반응: 2 🥲). 대부분은 달지 마.\n"
+        prompt += fix_josa(f"\n- 이번 답장에서는 {u}의 메시지 중 네 마음이 제일 움직인 하나에 이모지 반응을 꼭 하나 달아. "
+                           f"답장 맨 마지막 줄에 '#반응: 번호 이모지' 형식으로 (예: #반응: 2 🥲). 이모지는 ❤️ 🥲 😂 🥺 😮 👍 🔥 😢 중 그 말에 어울리는 것 하나.\n"
                            f"  방금 온 메시지 번호:\n{nums}")
     text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
                          think_level=think(cfg, 'chat'), images=imgs)
     text, react = take_react(text, pending[-6:] if can_react else [])
+    if can_react:
+        print('반응 단 것: ' + (str(list(react.values())[0]) if react else '없음 (모델이 안 씀)'))
     text, stk = take_sticker(text, can_stk)
     at = stamp()
     patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in limit_rare(store, cfg, bubbles(cfg, text))],
