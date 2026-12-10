@@ -12,7 +12,7 @@
     ai_name: '이브', user_name: '하영', timezone: 'Asia/Seoul', temperature: 0.95, max_bubbles: 4, one_sentence: false,
     max_chat_replies_per_day: 60, max_letter_replies: 5, memory_every: 40, memory_chars: 600, history: 30, history_days: 3,
     nudge_on: true, nudge_hours: 4, nudge_per_day: 2, push_replies: false,
-    reply_wait: 180, emoji_rare: '🧊🐯', emoji_window: 20
+    reply_wait: 180, emoji_rare: '🧊🐯', emoji_window: 20, react_on: true
   };
   var PUSHF = 'data/push.json';
   var PROMPT_DEF = {
@@ -24,6 +24,7 @@
   var OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
   var PHOTO_RE = /^\(\s*사진\s*[:：]\s*([^()]+?)\s*\)$/;
   var WEEK = '일월화수목금토';
+  var REACTS = ['❤️', '😂', '🥺', '😢', '😮', '👍', '🔥', '😡'];
 
   // ---------------------------------------------------------------- 상태
   var cfg = {};            // data/config.json
@@ -279,7 +280,8 @@
       else if (!m.img) parts.push('<div class="bub top">' + esc(m.text || '') + '</div>');
     }
     inner = parts.length > 1 ? '<div class="stack">' + parts.join('') + '</div>' : parts.join('');
-    var meta = '<div class="meta">' + (m.fav ? '<span class="fav">♥</span>' : '') +
+    var rx = me ? m.react : m.ureact;          // 내 말풍선엔 이브가 단 반응, 이브 말풍선엔 내가 단 반응
+    var meta = '<div class="meta">' + (rx ? '<button class="rx' + (me ? '' : ' mine') + '" data-rx="1" aria-label="반응 ' + esc(rx) + '">' + esc(rx) + '</button>' : '') + (m.fav ? '<span class="fav">♥</span>' : '') +
       (opts.retry ? '<button class="retry" data-retry="1" aria-label="다시 요청">↻</button>' : '') +
       (last ? '<span>' + esc(hm(m.at)) + '</span>' : '') + '</div>';
     return '<div class="msg ' + (me ? 'me' : 'ai') + (first ? ' first' : '') + '" data-mid="' + esc(m.id) + '">' +
@@ -349,6 +351,8 @@
     if (img && img.src) return showImage(img.src);
     if (e.target.closest('[data-retry]')) { chatFailed = false; renderChat(); return runChat(); }
     if (e.target.closest('[data-now]')) { return runChat(); }
+    var rxb = e.target.closest('[data-rx]');
+    if (rxb) { var mm = findMsg(rxb.closest('[data-mid]').dataset.mid); if (mm && mm.from === 'ai') openReact(mm.id); return; }
     var chip = e.target.closest('[data-ooc]');
     if (chip) {                                  // 두 번 누르면 원문 수정 창
       var id = chip.closest('[data-mid]').dataset.mid, now = Date.now();
@@ -364,12 +368,33 @@
   function findMsg(id) { return store.chat.filter(function (m) { return m.id === id; })[0]; }
   function openMsgMenu(id) {
     var m = findMsg(id); if (!m) return;
-    menu(m.text || '(사진)', [
+    menu(m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
       { label: m.fav ? '♥ 하트 빼기' : '♡ 하트', fn: function () { toggleFav(id); } },
       { label: '수정', fn: function () { editMsg(id); } },
       { label: '복사', fn: function () { copyText(m.text || ''); } },
       { label: '삭제', danger: true, fn: function () { deleteMsg(id); } }
-    ]);
+    ]));
+  }
+  function openReact(id) {           // 이브 말풍선에 내 이모지 반응
+    var m = findMsg(id); if (!m) return;
+    var box = $('#menuIn'), ov = $('#menu');
+    box.innerHTML = '<div class="prev">' + esc(m.text || '(사진)') + '</div><div class="rxpick">' +
+      REACTS.map(function (e) { return '<button data-e="' + e + '" class="' + (m.ureact === e ? 'on' : '') + '" aria-label="' + e + ' 달기">' + e + '</button>'; }).join('') + '</div>' +
+      (m.ureact ? '<button class="danger" data-e="">반응 지우기</button>' : '');
+    ov.classList.remove('hide');
+    ov.onclick = function (e) {
+      var b = e.target.closest('button[data-e]');
+      if (!b && e.target !== ov) return;
+      ov.classList.add('hide'); ov.onclick = null;
+      if (b) setReact(id, b.dataset.e);
+    };
+  }
+  async function setReact(id, e) {
+    var m = findMsg(id); if (!m) return;
+    var v = e && e !== m.ureact ? e : '';
+    if (v) m.ureact = v; else delete m.ureact; renderChat(true);
+    try { await saveChat(function (d) { d.chat.forEach(function (x) { if (x.id === id) { if (v) x.ureact = v; else delete x.ureact; } }); }, '반응'); renderChat(true); }
+    catch (er) { handleErr(er); }
   }
   async function toggleFav(id) {
     var m = findMsg(id); if (!m) return;
@@ -582,7 +607,7 @@
   var FIELDS = ['ai_name', 'user_name', 'timezone', 'ai_photo', 'prompt.character', 'prompt.user', 'prompt.examples', 'prompt.rules', 'prompt.chat', 'prompt.letter', 'prompt.reply', 'prompt.photo',
     'models.main', 'models.light', 'think.chat', 'think.letter', 'temperature', 'max_bubbles', 'one_sentence', 'max_chat_replies_per_day', 'max_letter_replies',
     'memory_every', 'memory_chars', 'history', 'history_days', 'nudge_on', 'nudge_hours', 'nudge_per_day', 'push_replies',
-    'reply_wait', 'emoji_rare', 'emoji_window'];
+    'reply_wait', 'emoji_rare', 'emoji_window', 'react_on'];
   function changed() { return FIELDS.filter(function (p) { return JSON.stringify(getPath(draft, p)) !== JSON.stringify(getPath(orig, p)); }); }
   function settingsDirty() { return !!(orig && draft && changed().length); }
   function markDirty() { $('#saveBar').classList.toggle('hide', !settingsDirty()); }
@@ -633,6 +658,7 @@
       '<div class="field"><div class="lab">창의성 (temperature)</div><div class="rng"><input type="range" min="0" max="2" step="0.05" data-p="temperature" value="' + esc(draft.temperature) + '"><b id="tVal">' + esc(draft.temperature) + '</b></div></div>' +
       '<div class="field"><div class="lab">말풍선 최대 개수</div><div class="rng"><input type="range" min="1" max="8" step="1" data-p="max_bubbles" value="' + esc(draft.max_bubbles) + '"><b id="bVal">' + esc(draft.max_bubbles) + '</b></div></div>' +
       txt('reply_wait', '답장 기다리는 시간 (초)', '마지막 메시지를 보내고 이만큼 더 안 보내면 답장해요. 여러 번 나눠 보내려면 늘리세요 (예: 180 = 3분). 기다리는 동안 앱을 닫으면 다음에 열 때 답장해요.', 'number') +
+      '<label class="toggle"><span>' + esc(aiName()) + iga(aiName()) + ' 가끔 내 메시지에 이모지 반응</span><input type="checkbox" class="sw" data-p="react_on"' + (draft.react_on ? ' checked' : '') + '></label>' +
       '<label class="toggle"><span>말풍선 하나에 한 문장씩 끊기</span><input type="checkbox" class="sw" data-p="one_sentence"' + (draft.one_sentence ? ' checked' : '') + '></label>' +
       '<div class="two">' + txt('max_chat_replies_per_day', '하루 답장 한도', '', 'number') + txt('max_letter_replies', '편지 답글 한도', '', 'number') + '</div>' +
       '<div class="two">' + txt('memory_every', '기억 정리 주기', '메시지 N개마다', 'number') + txt('memory_chars', '기억 길이', '글자 수', 'number') + '</div>' +

@@ -301,3 +301,11 @@ a { color: #7fc4ff; }
 .msg.ai .bub .deco { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cg%20stroke%3D%22%23bfe4ff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M20%204v32M6%2012l28%2016M6%2028l28-16%22%2F%3E%3Cpath%20d%3D%22M15%206l5%204%205-4M15%2034l5-4%205%204%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cg%20stroke%3D%22%23bfe4ff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M20%204v32M6%2012l28%2016M6%2028l28-16%22%2F%3E%3Cpath%20d%3D%22M15%206l5%204%205-4M15%2034l5-4%205%204%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
 .msg.me .bub .deco { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cpath%20d%3D%22M20%203l4%2013%2013%204-13%204-4%2013-4-13-13-4%2013-4z%22%20fill%3D%22%23ffc3dc%22%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Cpath%20d%3D%22M20%203l4%2013%2013%204-13%204-4%2013-4-13-13-4%2013-4z%22%20fill%3D%22%23ffc3dc%22%2F%3E%3C%2Fsvg%3E"); }
 .sres mark { background: #ffadd0; }
+
+/* ==== 이모지 반응 ==== */
+.rx { border: 0; padding: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1;
+  background: #1a2338; border: 1.5px solid #9fd3ff; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); margin-bottom: 4px; }
+.rx.mine { border-color: #ff9ec6; }
+.rxpick { display: flex; justify-content: space-between; gap: 2px; padding: 12px 4px 8px; }
+.menu .rxpick button { width: 44px; height: 44px; padding: 0; text-align: center; font-size: 26px; border-radius: 50%; display: grid; place-items: center; }
+.menu .rxpick button.on { background: var(--chip); box-shadow: inset 0 0 0 2px var(--accent); }

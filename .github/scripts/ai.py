@@ -137,6 +137,7 @@ DEFAULTS = {
     'reply_wait': 180,           # 답장 전에 기다리는 시간 (초, 화면에서 씀)
     'emoji_rare': '🧊🐯',          # 가끔만 쓸 이모지 (띄어쓰기로 여러 개)
     'emoji_window': 20,        # 최근 답장 N개 안에 썼으면 다음 답장에서 뺌
+    'react_on': True,          # AI 가 가끔 내 메시지에 이모지 반응
 }
 
 
@@ -323,9 +324,14 @@ def history(store, cfg, n=None, days=None):
 
     def line(r):
         t = f"[{r['at'][5:16].replace('T', ' ')}] {who(cfg, r)}: "
+        rx = ''
+        if r['from'] == 'ai' and r.get('ureact'):
+            rx = f"  [{C(cfg, 'user_name')}의 반응: {r['ureact']}]"
+        elif r['from'] == 'me' and r.get('react'):
+            rx = f"  [네가 단 반응: {r['react']}]"
         if r.get('img'):
-            return t + f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip()
-        return t + r['text']
+            return t + f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip() + rx
+        return t + r['text'] + rx
     return '\n'.join(line(r) for r in rows)
 
 
@@ -437,6 +443,32 @@ def limit_rare(store, cfg, parts):
     return out or parts
 
 
+# ---------------------------------------------------------------- AI 이모지 반응
+REACT_LINE = re.compile(r'^\s*#\s*반응\s*[:：]\s*(\d+)\s*(\S{1,8})\s*$', re.M)
+
+
+def react_ok(store, cfg):
+    """설정이 켜져 있고, 최근 내 메시지 8개 안에 이미 단 반응이 없을 때만 (너무 자주 안 달게)"""
+    if not C(cfg, 'react_on'):
+        return False
+    mine = [r for r in store['chat'] if r['from'] == 'me'][-8:]
+    return not any(r.get('react') for r in mine)
+
+
+def take_react(text, pending):
+    """답장 끝의 '#반응: 번호 이모지' 줄을 떼어 내고 {메시지 id: 이모지} 로"""
+    found = None
+    for m in REACT_LINE.finditer(text):
+        found = m
+    text = REACT_LINE.sub('', text).strip()
+    if not found or not pending:
+        return text, None
+    i, e = int(found.group(1)) - 1, found.group(2)
+    if not (0 <= i < len(pending)) or re.search(r'[0-9A-Za-z가-힣]', e):
+        return text, None
+    return text, {pending[i]['id']: e}
+
+
 # ---------------------------------------------------------------- 내 메시지에 답장
 def new_photos(store, pending):
     out = []
@@ -476,11 +508,20 @@ def make_chat(store, cfg):
               f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}")
     if imgs:
         prompt += fix_josa(f'\n- {u}이(가) 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.')
+    can_react = react_ok(store, cfg)
+    if can_react:
+        nums = '\n'.join(f"{i + 1}. {clip(r.get('text') or '(사진)', 60)}" for i, r in enumerate(pending[-6:]))
+        prompt += fix_josa(f"\n- 아주 가끔(대화 서너 번에 한 번쯤), {u}의 메시지에 정말 마음이 움직였을 때만 그 말풍선에 이모지 반응을 하나 달 수 있어. "
+                           f"그럴 때만 답장 맨 마지막 줄에 '#반응: 번호 이모지' 형식으로 써 (예: #반응: 2 🥲). 대부분은 달지 마.\n"
+                           f"  방금 온 메시지 번호:\n{nums}")
     text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
                          think_level=think(cfg, 'chat'), images=imgs)
+    text, react = take_react(text, pending[-6:] if can_react else [])
     at = stamp()
     patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in limit_rare(store, cfg, bubbles(cfg, text))],
              'answered_upto': max(r['at'] for r in pending)}
+    if react:
+        patch['react'] = react
     mem = make_memory(store, cfg, extra_chat=patch['chat'])
     if mem:
         patch['memory'] = mem
@@ -667,6 +708,10 @@ def apply(store, patch):
     for r in patch.get('chat') or []:
         if r['id'] not in ids:
             store['chat'].append(r)
+    for r in store['chat']:                      # AI 가 내 메시지에 단 이모지 반응
+        e = (patch.get('react') or {}).get(r.get('id'))
+        if e and r.get('from') == 'me':
+            r['react'] = e
     if patch.get('answered_upto') and patch['answered_upto'] > (store.get('answered_upto') or ''):
         store['answered_upto'] = patch['answered_upto']
     lt = patch.get('letter')
