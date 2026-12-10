@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#ff8db4"/><ellipse cx="90" cy="84" rx="58" ry="46" fill="#fff"/><path d="M60 116 50 142 84 124z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3d6b"/><stop offset=".6" stop-color="#16213d"/><stop offset="1" stop-color="#0f1730"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#7fc4ff" stop-opacity=".35"/><stop offset="1" stop-color="#7fc4ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="bub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e6f3fc"/><stop offset="1" stop-color="#bfe0f7"/></linearGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<rect width="512" height="512" fill="url(#glow)"/>
+<g fill="#ffffff"><circle cx="92" cy="96" r="3.5" opacity=".8"/><circle cx="420" cy="80" r="2.5" opacity=".7"/><circle cx="448" cy="200" r="3" opacity=".6"/><circle cx="70" cy="250" r="2.5" opacity=".55"/><circle cx="380" cy="430" r="2.5" opacity=".5"/><circle cx="130" cy="430" r="3" opacity=".5"/></g>
+<g transform="translate(0 6)">
+<path d="M256 118c-92 0-160 52-160 120 0 41 25 77 64 99l-20 58 66-38c16 4 33 6 50 6 92 0 160-52 160-125S348 118 256 118z" fill="#0a1226" opacity=".35" transform="translate(0 10)"/>
+<path d="M256 118c-92 0-160 52-160 120 0 41 25 77 64 99l-20 58 66-38c16 4 33 6 50 6 92 0 160-52 160-125S348 118 256 118z" fill="url(#bub)"/>
+<ellipse cx="236" cy="170" rx="108" ry="36" fill="url(#shine)" opacity=".8"/>
+<g transform="translate(256 244)" stroke="#6fb4ec" stroke-width="11" stroke-linecap="round" fill="none">
+<path d="M0-54V54M-47-27L47 27M-47 27L47-27"/>
+<path d="M-15-44L0-30 15-44M-15 44L0 30 15 44M-46-6l20-8-4-20M46 6l-20 8 4 20M46-6l-20-8 4-20M-46 6l20 8-4 20"/>
+</g>
+</g>
+<path d="M392 132l9 26 26 9-26 9-9 26-9-26-26-9 26-9z" fill="#ffb3d1"/>
+<path d="M118 330l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#ffd3e4"/>
+</svg>
