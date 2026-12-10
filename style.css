@@ -483,3 +483,9 @@ a { color: #7fc4ff; }
 #hSub.doing { color: #ffd3e4; }
 #hSub.doing::before { animation: hdot 1.2s ease-in-out infinite; }
 @keyframes hdot { 50% { opacity: .3; } }
+
+/* ==== 말풍선 더 길게 (한 줄에 더 많이 · 덜 뚱뚱하게) ==== */
+.col { max-width: 84%; }
+.msg.me .col { max-width: 86%; }
+.bub { padding: 8px 14px; line-height: 1.42; border-radius: 20px; }
+.bub { word-break: keep-all; overflow-wrap: anywhere; }
