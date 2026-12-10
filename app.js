@@ -233,7 +233,7 @@
       await savesDone();                        // 저장 중이면 저장이 끝난 뒤 실행
       var old = store.updated_at;
       result = await Core.runAI(job.mode, job.inputs);
-      if (result === 'success') {
+      if (result === 'success' && job.mode !== 'album') {
         var cur = await Core.reloadUntilChanged(CHAT, clone(CHAT_FALLBACK), old);
         setStore(cur);
       }
@@ -255,6 +255,7 @@
     else if (busyWith('letter')) s = '편지 쓰는 중…';
     else if (busyWith('reply')) s = '답글 쓰는 중…';
     else if (busyWith('memory')) s = '기억 정리 중…';
+    else if (busyWith('album')) s = '추억 보는 중…';
     var sub = $('#hSub');
     if (!s && window.EveStatus) { var es = EveStatus(); sub.textContent = es.t; sub.dataset.st = es.k; }   // 상태판
     else { sub.textContent = s; delete sub.dataset.st; }
@@ -975,6 +976,7 @@
   // 방 꾸미기(room.js)에서 쓰는 것들
   window.EveApp = {
     toast: toast, err: handleErr, ask: ask,
+    ai: function (mode, inputs) { return requestAI(mode, inputs); }, busy: function (mode, key) { return busyWith(mode, key); },
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };
   $('#roomShow').addEventListener('click', function () { if (window.Room) Room.showEve(); });

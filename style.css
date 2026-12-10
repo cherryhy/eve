@@ -382,3 +382,37 @@ a { color: #7fc4ff; }
 .rtool .undo { font-size: 1.1em; min-width: 44px; padding: 0; }
 .rtool .undo:disabled { opacity: .35; }
 .rtool b { flex: 1 0 100%; order: -1; margin: 0 2px -2px; }
+
+/* ==== 추억 앨범: 그림 · 이브의 한마디 · 덧글 ==== */
+.apic { width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #1d2a46; }
+.apic img, .apic .scn, .mpic img, .mpic .scn { display: block; width: 100%; height: 100%; object-fit: cover; }
+.at em { display: block; font-style: normal; font-size: .72em; color: #bfe4ff; margin-top: 5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.at small { display: inline-block; margin-top: 5px; font-size: .68em; color: var(--me); }
+.mview { padding-bottom: 20px; }
+.mtop { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.mpic { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: #1d2a46; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.mview h3 { margin: 14px 0 2px; font-size: 1.25em; }
+.msub { font-size: .8em; color: var(--sub); }
+.mmemo { margin: 12px 0 0; line-height: 1.65; white-space: pre-wrap; font-size: .94em; }
+.evenote { margin: 16px 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--ai); color: var(--ai-text); position: relative; }
+.evenote::before { content: ""; position: absolute; right: 12px; top: 10px; width: 18px; height: 18px; opacity: .5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%236fb4ec' stroke-width='3' stroke-linecap='round' fill='none'%3E%3Cpath d='M20 4v32M6 12l28 16M6 28l28-16'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain; }
+.elab { font-size: .74em; font-weight: 700; color: #4f7fae; margin-bottom: 4px; }
+.evenote p { margin: 0; line-height: 1.6; font-size: .94em; }
+.evenote .wait-t { color: #6b7d96; font-size: .86em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.evenote .mini { background: #fff; color: #2b4466; border: 1px solid #bcd6ec; }
+.cmts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 10px; }
+.cm { display: flex; flex-direction: column; max-width: 84%; }
+.cm.me { align-self: flex-end; align-items: flex-end; } .cm.ai { align-self: flex-start; }
+.cb { padding: 8px 12px; border-radius: 14px; font-size: .9em; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm.me .cb { background: var(--me); color: var(--me-text); border-bottom-right-radius: 5px; }
+.cm.ai .cb { background: var(--ai); color: var(--ai-text); border-bottom-left-radius: 5px; }
+.cm span { font-size: .68em; color: var(--sub); margin: 3px 4px 0; }
+.cb.dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #7a8aa6; animation: cdot 1s infinite; }
+.cb.dots span:nth-child(2) { animation-delay: .15s; } .cb.dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes cdot { 50% { transform: translateY(-3px); opacity: .5; } }
+.cin { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+.cin input { flex: 1; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: var(--field); color: var(--text); padding: 0 16px; font-size: 16px; }
+.cin button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--me); color: var(--me-text); font-size: 1.1em; font-weight: 700; }
+.mform .mini { margin: -4px 0 12px; }
+.en i { white-space: nowrap; display: inline-block; }

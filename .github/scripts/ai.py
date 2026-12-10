@@ -667,6 +667,59 @@ def make_reply(store, cfg, day):
     return {'reply': {'date': day, 'item': {'id': new_id('r'), 'from': 'ai', 'text': text, 'at': stamp(), 'model': model}}}
 
 
+# ---------------------------------------------------------------- 추억 앨범: 이브의 한마디 · 덧글에 답글
+MEMS = 'data/memories.json'
+
+
+def make_album(store, cfg, target):
+    m = load(MEMS, None) or {}
+    a = next((x for x in m.get('album') or [] if x.get('id') == target), None)
+    if not a:
+        print('그 추억이 없어요.')
+        return None
+    u = C(cfg, 'user_name')
+    imgs = []
+    if a.get('img'):
+        try:
+            with open(path(a['img']), encoding='utf-8') as f:
+                imgs = [('image/jpeg', base64.b64encode(unseal(f.read())).decode())]
+        except OSError:
+            print('[사진 못 읽음]')
+    about = (f"# 추억\n제목: {a.get('title') or ''}\n장소: {a.get('place') or '(없음)'}\n날짜: {a.get('date') or '(모름)'}\n"
+             f"{u}의 메모: {a.get('memo') or '(없음)'}\n" + ('사진: 첨부\n' if imgs else '') + '\n')
+    base = fix_josa(f"{u}이(가) 둘의 추억 앨범에 남긴 추억이야.\n\n") + f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n" + about
+    out = {'id': target}
+    if not a.get('eve'):
+        prompt = base + (f"# 쓰는 법\n- 이 추억에 네가 남기는 한마디. 1~2문장, 앨범 사진 아래 손글씨 메모처럼.\n"
+                         "- 네 말투 그대로. 따옴표·이름표·지문 없이 본문만. 모르는 사실은 지어내지 마.")
+        text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
+                             think_level=think(cfg, 'chat'), images=imgs)
+        out['eve'] = clip(re.sub(r'\*[^*\n]+\*', '', text).strip().strip('"“”'), 200)
+    cs = a.get('comments') or []
+    if cs and cs[-1].get('from') == 'me':
+        thread = '\n'.join(f"{who(cfg, c)}: {c.get('text')}" for c in cs[-12:])
+        prompt = base + (f"# 네가 남긴 한마디\n{a.get('eve') or out.get('eve') or '(없음)'}\n\n# 덧글\n{thread}\n\n" +
+                         fix_josa(f"# 쓰는 법\n- {u}의 마지막 덧글에 답글을 달아. 1~3문장, 네 말투 그대로.\n") +
+                         "- 본문만. 따옴표·이름표·지문 없이.")
+        text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
+                             think_level=think(cfg, 'chat'), images=imgs)
+        out['comment'] = {'id': new_id('c'), 'from': 'ai', 'text': clip(re.sub(r'\*[^*\n]+\*', '', text).strip().strip('"“”'), 500), 'at': stamp(), 'model': model}
+    if len(out) == 1:
+        print('쓸 게 없어요.')
+        return None
+    return {'album': out}
+
+
+def apply_album(m, p):
+    for a in (m or {}).get('album') or []:
+        if a.get('id') == p.get('id'):
+            if p.get('eve'):
+                a['eve'] = p['eve']
+            if p.get('comment'):
+                a.setdefault('comments', []).append(p['comment'])
+    return m
+
+
 # ---------------------------------------------------------------- 기억 (메시지 N개마다 · 편지 쓸 때 · 버튼)
 def make_memory(store, cfg, extra_chat=(), letter=None, force=False):
     m = store['memory']
@@ -836,7 +889,8 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'apply', 'push'])
+    ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
     ap.add_argument('--force', action='store_true')
@@ -857,7 +911,12 @@ def main():
         except (OSError, TypeError):
             print('덧붙일 결과가 없어요.')
             return
-        write(STORE, apply(load_store(), patch))
+        if patch.get('album'):
+            m = load(MEMS, None)
+            if m:
+                write(MEMS, apply_album(m, patch['album']))
+        if any(k not in ('album', 'push') for k in patch):
+            write(STORE, apply(load_store(), patch))
         print('저장했어요.')
         return
     if not cfg:
@@ -874,6 +933,8 @@ def main():
         patch = make_reply(store, cfg, a.date or letter_day())
     elif a.mode == 'nudge':
         patch = make_nudge(store, cfg)
+    elif a.mode == 'album':
+        patch = make_album(store, cfg, a.target)
     else:
         mem = make_memory(store, cfg, force=True)
         patch = {'memory': mem} if mem else None

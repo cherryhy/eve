@@ -14,9 +14,14 @@ on:
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, memory, nudge]
+        options: [chat, letter, reply, memory, nudge, album]
       date:
         description: '편지 날짜 YYYY-MM-DD (비우면 오늘)'
+        required: false
+        default: ''
+        type: string
+      target:
+        description: '추억 앨범 id (album 모드)'
         required: false
         default: ''
         type: string
@@ -49,6 +54,7 @@ jobs:
       MODE: ${{ inputs.mode || 'nudge' }}
       DAY: ${{ inputs.date }}
       FORCE: ${{ inputs.force }}
+      TARGET: ${{ inputs.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,6 +67,7 @@ jobs:
           args=("$MODE" --out "$RUNNER_TEMP/patch.json")
           [ -n "$DAY" ] && args+=(--date "$DAY")
           [ "$FORCE" = "true" ] && args+=(--force)
+          [ -n "$TARGET" ] && args+=(--target "$TARGET")
           python .github/scripts/ai.py "${args[@]}"
 
       - name: 저장

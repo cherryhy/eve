@@ -1,6 +1,7 @@
 /* ==========================================================================
    memories.js — 추억 탭: 함께한 날(D+), 기념일 · 약속, 추억 앨범
    - 저장: data/memories.json (암호화), 사진은 data/images/album/*.enc
+   - 앨범마다 '이브의 한마디'와 덧글 · 이브 답글 (Actions 의 album 모드가 씀)
    - ai.py 가 오늘 · 다가오는 기념일과 '오늘 같은 날' 추억을 읽어서 이브가 먼저 챙김
    ========================================================================== */
 (function () {
@@ -8,12 +9,14 @@
   var FILE = 'data/memories.json';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function uid() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function uid(p) { return (p || 'm') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function parse(s) { var p = String(s || '').split('-').map(Number); return p.length === 3 && p[0] ? new Date(p[0], p[1] - 1, p[2]) : null; }
   function days(a, b) { return Math.round((b - a) / 86400000); }
   function nice(s) { var d = parse(s); return d ? d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : '날짜 없음'; }
+  function stamp() { var d = new Date(), o = -d.getTimezoneOffset(), z = (o >= 0 ? '+' : '-') + String(Math.floor(Math.abs(o) / 60)).padStart(2, '0') + ':' + String(Math.abs(o) % 60).padStart(2, '0'); return ymd(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + z; }
+  function hm(at) { var t = String(at || '').slice(5, 16).replace('T', ' '); return t ? Number(t.slice(0, 2)) + '/' + Number(t.slice(3, 5)) + ' ' + t.slice(6) : ''; }
 
   var DEFAULT = {
     start: '2026-07-03',
@@ -27,18 +30,34 @@
       { id: 'a3', title: '바다 여행', place: '포지타노', date: '', memo: '' }
     ]
   };
-  var st = null, loaded = false, loading = null, root = null, view = 'home', editing = null, photo = null, busy = false;
+
+  // ---------------------------------------------------------------- 사진 없는 추억에 넣는 그림 (장소로 고름)
+  var SCENES = {
+    dubai: '<defs><linearGradient id="sd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb38a"/><stop offset=".6" stop-color="#ffd3b4"/><stop offset="1" stop-color="#ffe9d2"/></linearGradient></defs><rect width="160" height="120" fill="url(#sd)"/><circle cx="112" cy="58" r="16" fill="#fff3d6"/><g fill="#e8a888"><rect x="30" y="60" width="8" height="30"/><path d="M48 90V40l3-26 3 26v50z"/><rect x="58" y="54" width="10" height="36"/><rect x="72" y="66" width="7" height="24"/></g><path d="M0 92q40-14 80 0t80-4v32H0z" fill="#e9b47c"/><path d="M0 104q50-14 100 2t60-6v20H0z" fill="#d99c63"/>',
+    tokyo: '<rect width="160" height="120" fill="#1b2747"/><g fill="#fff" opacity=".7"><circle cx="20" cy="18" r="1"/><circle cx="60" cy="10" r="1.2"/><circle cx="140" cy="22" r="1"/></g><path d="M110 104l9-70 9 70z" fill="#ff7a6b"/><path d="M114 70h10M112 86h14" stroke="#1b2747" stroke-width="2"/><path d="M119 34v-12" stroke="#ff7a6b" stroke-width="2"/><g fill="#141c30"><rect x="0" y="66" width="22" height="54"/><rect x="24" y="56" width="18" height="64"/><rect x="44" y="72" width="26" height="48"/><rect x="72" y="60" width="18" height="60"/><rect x="134" y="70" width="26" height="50"/></g><g fill="#ffadd0" opacity=".7"><rect x="6" y="74" width="3" height="4"/><rect x="30" y="64" width="3" height="4"/><rect x="50" y="80" width="3" height="4"/><rect x="78" y="70" width="3" height="4"/><rect x="140" y="78" width="3" height="4"/></g><g fill="#9fd3ff" opacity=".7"><rect x="12" y="88" width="3" height="4"/><rect x="34" y="84" width="3" height="4"/><rect x="58" y="96" width="3" height="4"/><rect x="82" y="90" width="3" height="4"/><rect x="148" y="94" width="3" height="4"/></g><circle cx="80" cy="34" r="12" fill="none" stroke="#e6edf3" stroke-width="3.5"/><path d="M72 28q8-8 16 0" stroke="#fff" stroke-width="1.5" fill="none"/><path d="M96 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe7a8"/>',
+    positano: '<rect width="160" height="120" fill="#bfe4ff"/><circle cx="128" cy="26" r="11" fill="#fff6c2"/><rect y="78" width="160" height="42" fill="#4aa8d8"/><path d="M0 84h160M10 94h50M90 100h60" stroke="#e6f3fc" stroke-width="1.5" opacity=".6"/><path d="M0 40q30-6 50 10t30 30v10H0z" fill="#c9a77e"/><g><rect x="4" y="44" width="12" height="10" fill="#ffd3b4"/><rect x="18" y="48" width="12" height="10" fill="#ffb3a1"/><rect x="8" y="58" width="12" height="10" fill="#fff3c4"/><rect x="24" y="60" width="12" height="10" fill="#ffd3e4"/><rect x="38" y="64" width="12" height="10" fill="#fff"/><rect x="2" y="70" width="12" height="10" fill="#ffb3d1"/><rect x="18" y="72" width="12" height="8" fill="#ffe27a"/><rect x="52" y="72" width="12" height="8" fill="#ffd3b4"/></g><path d="M100 70l6-10 6 10z" fill="#fff"/><path d="M106 60v12" stroke="#7a5a3c"/>',
+    noctra: '<rect width="160" height="120" fill="#1b2747"/><circle cx="118" cy="30" r="12" fill="#f4f8fc"/><circle cx="124" cy="26" r="10" fill="#1b2747"/><g fill="#fff" opacity=".6"><circle cx="30" cy="20" r="1"/><circle cx="70" cy="14" r="1.2"/><circle cx="90" cy="40" r="1"/></g><g fill="#141c30"><rect x="0" y="70" width="20" height="50"/><rect x="22" y="58" width="16" height="62"/><rect x="40" y="76" width="22" height="44"/><rect x="64" y="50" width="20" height="70"/><rect x="86" y="68" width="18" height="52"/><rect x="106" y="62" width="22" height="58"/><rect x="130" y="76" width="30" height="44"/></g><g fill="#9fd3ff" opacity=".7"><rect x="26" y="66" width="3" height="4"/><rect x="68" y="60" width="3" height="4"/><rect x="74" y="80" width="3" height="4"/><rect x="110" y="72" width="3" height="4"/></g><g fill="#ffadd0" opacity=".7"><rect x="46" y="86" width="3" height="4"/><rect x="92" y="78" width="3" height="4"/><rect x="138" y="86" width="3" height="4"/></g>'
+  };
+  function scene(a) {
+    var t = (a.place || '') + ' ' + (a.title || '');
+    var k = /두바이|사막/.test(t) ? 'dubai' : /도쿄|긴자|일본|반지/.test(t) ? 'tokyo' : /포지타노|이탈리아|바다|해변/.test(t) ? 'positano' : 'noctra';
+    return '<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" class="scn" aria-hidden="true">' + SCENES[k] + '</svg>';
+  }
+  function pic(a) { return a.img ? '<img data-img="' + esc(a.img) + '" alt="">' : scene(a); }
+
+  var st = null, loaded = false, loading = null, root = null, view = 'home', cur = null, editing = null, photo = null, busy = false;
+  var asking = {};   // 이브가 쓰는 중인 앨범 id
 
   // ---------------------------------------------------------------- 다가오는 날
   function upcoming() {
     var t0 = parse(ymd(new Date())), s = parse(st.start), out = [];
     if (s) {
       var n = days(s, t0) + 1, next = (Math.floor(n / 100) + 1) * 100;
-      if (n % 100 === 0) out.push({ name: n + '일', date: ymd(t0), d: 0, auto: 1 });
+      if (n % 100 === 0) out.push({ name: n + '일', date: ymd(t0), d: 0 });
       var nd = new Date(s); nd.setDate(nd.getDate() + next - 1);
-      out.push({ name: next + '일', date: ymd(nd), d: days(t0, nd), auto: 1 });
+      out.push({ name: next + '일', date: ymd(nd), d: days(t0, nd) });
       var y = t0.getFullYear(), an = new Date(y, s.getMonth(), s.getDate()); if (an < t0) an = new Date(y + 1, s.getMonth(), s.getDate());
-      if (an.getFullYear() > s.getFullYear()) out.push({ name: (an.getFullYear() - s.getFullYear()) + '주년', date: ymd(an), d: days(t0, an), auto: 1 });
+      if (an.getFullYear() > s.getFullYear()) out.push({ name: (an.getFullYear() - s.getFullYear()) + '주년', date: ymd(an), d: days(t0, an) });
     }
     st.events.forEach(function (e) {
       var d = parse(e.date); if (!d) return;
@@ -54,6 +73,7 @@
     if (!st) { root.innerHTML = '<div class="empty">추억 불러오는 중…</div>'; return; }
     if (view === 'edit') return renderEdit();
     if (view === 'event') return renderEvent();
+    if (view === 'view') return renderView();
     var s = parse(st.start), n = s ? days(s, parse(ymd(new Date()))) + 1 : 0;
     var up = upcoming().slice(0, 6);
     var h = s ? '<div class="dday"><div class="dlab">이온이랑 함께한 지</div><div class="dnum">D+' + n + '</div>' +
@@ -66,10 +86,12 @@
       }).join('') : '<p class="rhint">아직 없어요</p>') + '</div>';
     h += '<div class="msec"><div class="mhead"><b>추억 앨범</b><button class="mini" data-act="add">＋ 추억 남기기</button></div><div class="album">' +
       st.album.slice().sort(function (a, b) { return (b.date || '0') < (a.date || '0') ? -1 : 1; }).map(function (a) {
-        return '<button class="acard" data-open="' + esc(a.id) + '">' + (a.img ? '<img data-img="' + esc(a.img) + '" alt="">' : '<div class="aph"><svg viewBox="0 0 40 40"><path d="M20 6v28M8 13l24 14M8 27l24-14" stroke="#9fd3ff" stroke-width="2.4" stroke-linecap="round"/></svg></div>') +
-          '<div class="at"><b>' + esc(a.title || '제목 없음') + '</b><span>' + esc([a.place, a.date ? nice(a.date) : ''].filter(Boolean).join(' · ') || '날짜 · 장소를 채워 주세요') + '</span></div></button>';
+        var nc = (a.comments || []).length;
+        return '<button class="acard" data-open="' + esc(a.id) + '"><div class="apic">' + pic(a) + '</div>' +
+          '<div class="at"><b>' + esc(a.title || '제목 없음') + '</b><span>' + esc([a.place, a.date ? nice(a.date) : ''].filter(Boolean).join(' · ') || '날짜 · 장소를 채워 주세요') + '</span>' +
+          (a.eve ? '<em>“' + esc(a.eve) + '”</em>' : '') + (nc ? '<small>덧글 ' + nc + '</small>' : '') + '</div></button>';
       }).join('') + '</div></div>' +
-      '<p class="rhint">기념일 당일과 다가오는 날, 그리고 “오늘 같은 날” 있었던 추억은 이브가 먼저 챙겨요.</p>';
+      '<p class="rhint">추억을 누르면 이브의 한마디와 덧글을 볼 수 있어요. 기념일과 “오늘 같은 날” 추억은 이브가 먼저 챙겨요.</p>';
     root.innerHTML = h;
     loadImgs();
   }
@@ -78,42 +100,85 @@
       Core.imageURL(el.dataset.img).then(function (u) { if (u) el.src = u; }).catch(function () {});
     });
   }
+  function renderView() {
+    var a = st.album.filter(function (x) { return x.id === cur; })[0];
+    if (!a) { view = 'home'; return render(); }
+    var cs = a.comments || [], wait = asking[a.id];
+    root.innerHTML = '<div class="mview"><div class="mtop"><button class="mini" data-act="back">‹ 앨범</button><button class="mini" data-act="edit">고치기</button></div>' +
+      '<div class="mpic">' + pic(a) + '</div>' +
+      '<h3>' + esc(a.title || '제목 없음') + '</h3><div class="msub">' + esc([a.place, a.date ? nice(a.date) : ''].filter(Boolean).join(' · ')) + '</div>' +
+      (a.memo ? '<p class="mmemo">' + esc(a.memo) + '</p>' : '') +
+      '<div class="evenote"><div class="elab">이브의 한마디</div>' +
+      (a.eve ? '<p>' + esc(a.eve) + '</p>' : wait ? '<p class="wait-t">이브가 보는 중…</p>' : '<p class="wait-t">아직 없어요 <button class="mini" data-act="askEve">한마디 부탁하기</button></p>') + '</div>' +
+      '<div class="cmts">' + cs.map(function (c) {
+        return '<div class="cm ' + (c.from === 'me' ? 'me' : 'ai') + '"><div class="cb">' + esc(c.text) + '</div><span>' + (c.from === 'me' ? '하영' : '이브') + ' · ' + esc(hm(c.at)) + '</span></div>';
+      }).join('') + (wait && cs.length && cs[cs.length - 1].from === 'me' ? '<div class="cm ai"><div class="cb dots"><span></span><span></span><span></span></div></div>' : '') + '</div>' +
+      '<form class="cin" id="cForm"><input id="cIn" maxlength="300" placeholder="덧글 달기 · 이브도 답글을 달아요" autocomplete="off"><button aria-label="덧글 보내기">↑</button></form></div>';
+    loadImgs();
+  }
   function renderEdit() {
     var a = editing;
     root.innerHTML = '<div class="mform"><div class="mhead"><b>' + (a.id ? '추억 고치기' : '새 추억') + '</b></div>' +
-      '<label class="mph" for="mFile">' + (photo ? '<img src="' + photo.url + '" alt="">' : a.img ? '<img data-img="' + esc(a.img) + '" alt="">' : '<span>사진 고르기 (선택)</span>') + '</label><input type="file" id="mFile" accept="image/*" hidden>' +
+      '<label class="mph" for="mFile">' + (photo ? '<img src="' + photo.url + '" alt="">' : a.img ? '<img data-img="' + esc(a.img) + '" alt="">' : '<span>사진 고르기 (없으면 장소에 맞는 그림이 들어가요)</span>') + '</label><input type="file" id="mFile" accept="image/*" hidden>' +
+      (a.img || photo ? '<button class="mini" data-act="noPhoto">사진 빼기</button>' : '') +
       '<div class="field"><label>제목</label><input id="mT" maxlength="40" value="' + esc(a.title || '') + '" placeholder="예: 반지 맞춘 날"></div>' +
       '<div class="two"><div class="field"><label>장소</label><input id="mP" maxlength="30" value="' + esc(a.place || '') + '" placeholder="예: 도쿄 긴자"></div>' +
       '<div class="field"><label>날짜</label><input id="mD" type="date" value="' + esc(a.date || '') + '"></div></div>' +
       '<div class="field"><label>메모</label><textarea id="mM" maxlength="500" placeholder="그날 있었던 일, 이온이 한 말…">' + esc(a.memo || '') + '</textarea></div>' +
       '<button class="btn" data-act="saveA"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장 중…' : '저장') + '</button>' +
-      '<div class="two"><button class="btn sub" data-act="back">취소</button>' + (a.id ? '<button class="btn sub danger-t" data-act="delA">지우기</button>' : '') + '</div></div>';
+      '<div class="two"><button class="btn sub" data-act="cancel">취소</button>' + (a.id ? '<button class="btn sub danger-t" data-act="delA">지우기</button>' : '') + '</div></div>';
     loadImgs();
   }
   function renderEvent() {
     root.innerHTML = '<div class="mform"><div class="mhead"><b>기념일 · 약속</b></div>' +
-      '<div class="field"><label>이름</label><input id="eT" maxlength="30" placeholder="예: 하영 생일, 영화 보기로 한 날"></div>' +
+      '<div class="field"><label>이름</label><input id="eT" maxlength="30" placeholder="예: 영화 보기로 한 날"></div>' +
       '<div class="field"><label>날짜</label><input id="eD" type="date"></div>' +
       '<label class="toggle"><span>매년 반복 (생일 · 기념일)</span><input type="checkbox" class="sw" id="eY"></label>' +
       '<button class="btn" data-act="saveE">추가</button><button class="btn sub" data-act="back">취소</button></div>';
   }
 
-  // ---------------------------------------------------------------- 저장
-  async function save(msg) {
-    var data = clone(st); data.at = new Date().toISOString();
-    try { await Core.modifyJSON(FILE, clone(DEFAULT), function () { return data; }, msg || '추억'); return true; }
-    catch (e) { if (window.EveApp) EveApp.err(e); return false; }
+  // ---------------------------------------------------------------- 저장: 최신본을 받아서 바꿀 것만 바꿈 (이브가 쓴 한마디·답글을 덮어쓰지 않게)
+  function norm(d) { d = d || clone(DEFAULT); d.events = d.events || []; d.album = d.album || []; return d; }
+  async function save(msg, fn) {
+    fn(st);
+    try {
+      var next = await Core.modifyJSON(FILE, clone(DEFAULT), function (d) { d = norm(d); fn(d); d.at = new Date().toISOString(); return d; }, msg || '추억');
+      st = norm(next); if (view !== 'edit' && view !== 'event') render();
+      return true;
+    } catch (e) { if (window.EveApp) EveApp.err(e); return false; }
   }
+  async function refresh() {
+    try { var r = await Core.readJSON(FILE, null); if (r.data) st = norm(r.data); } catch (e) {}
+  }
+  function askEve(id) {
+    if (asking[id] || !window.EveApp || !EveApp.ai) return;
+    asking[id] = 1; render();
+    EveApp.ai('album', { target: id }).then(async function (res) {
+      for (var i = 0; i < 4; i++) {                        // 저장이 늦게 보일 수 있어서 몇 번 다시 읽음
+        await refresh();
+        var a = st.album.filter(function (x) { return x.id === id; })[0], cs = (a && a.comments) || [];
+        if (!a || (a.eve && (!cs.length || cs[cs.length - 1].from !== 'me'))) break;
+        await new Promise(function (r) { setTimeout(r, 2500); });
+      }
+      delete asking[id]; render();
+      if (res !== 'success') EveApp.toast('이브가 답하지 못했어요. 잠시 뒤 다시 해 주세요', 2500);
+    });
+  }
+  function byId(d, id) { return d.album.filter(function (x) { return x.id === id; })[0]; }
+
   async function load() {
     if (loaded) return; if (loading) return loading;
     loading = (async function () {
-      try { var r = await Core.readJSON(FILE, null); st = r.data && r.data.album ? r.data : clone(DEFAULT); }
-      catch (e) { st = clone(DEFAULT); if (window.EveApp) EveApp.err(e); }
-      st.events = st.events || []; st.album = st.album || [];
+      try { var r = await Core.readJSON(FILE, null); st = r.data && r.data.album ? norm(r.data) : null; }
+      catch (e) { if (window.EveApp) EveApp.err(e); }
+      if (!st) st = clone(DEFAULT);
       if (!st.seeded) {                     // 하영이 알려 준 날짜 (한 번만 채움 · 지운 건 다시 안 넣음)
-        if (!st.start) st.start = DEFAULT.start;
-        DEFAULT.events.forEach(function (e) { if (!st.events.some(function (x) { return x.title === e.title; })) st.events.push(clone(e)); });
-        st.seeded = 1; save('기념일 채움');
+        save('기념일 채움', function (d) {
+          if (!d.start) d.start = DEFAULT.start;
+          DEFAULT.events.forEach(function (e) { if (!d.events.some(function (x) { return x.title === e.title; })) d.events.push(clone(e)); });
+          if (!d.album.length && !d.seeded) d.album = clone(DEFAULT.album);
+          d.seeded = 1;
+        });
       }
       loaded = true; render();
     })();
@@ -125,42 +190,69 @@
       if (e.target.id !== 'mFile' || !e.target.files[0]) return;
       if (photo) URL.revokeObjectURL(photo.url);
       photo = { file: e.target.files[0], url: URL.createObjectURL(e.target.files[0]) };
-      var v = { title: $('#mT').value, place: $('#mP').value, date: $('#mD').value, memo: $('#mM').value };
-      Object.assign(editing, v); renderEdit();
+      keepForm(); renderEdit();
+    });
+    root.addEventListener('submit', function (e) {
+      if (e.target.id !== 'cForm') return;
+      e.preventDefault();
+      var t = $('#cIn').value.trim(), id = cur; if (!t) return;
+      var c = { id: uid('c'), from: 'me', text: t, at: stamp() };
+      $('#cIn').value = '';
+      save('덧글', function (d) { var a = byId(d, id); if (a) (a.comments = a.comments || []).push(c); }).then(function (ok) { if (ok) askEve(id); });
+      render();
     });
     root.addEventListener('click', async function (e) {
       var b = e.target.closest('button'); if (!b || busy) return;
-      if (b.dataset.open) { editing = clone(st.album.filter(function (x) { return x.id === b.dataset.open; })[0] || {}); photo = null; view = 'edit'; render(); return; }
-      if (b.dataset.delEv) { st.events = st.events.filter(function (x) { return x.id !== b.dataset.delEv; }); render(); save('기념일 지움'); return; }
+      if (b.closest('#cForm')) return;
+      if (b.dataset.open) { cur = b.dataset.open; view = 'view'; render(); var a0 = byId(st, cur); if (a0 && !a0.eve) askEve(cur); return; }
+      if (b.dataset.delEv) { var eid = b.dataset.delEv; save('기념일 지움', function (d) { d.events = d.events.filter(function (x) { return x.id !== eid; }); }); render(); return; }
       var a = b.dataset.act;
       if (a === 'add') { editing = {}; photo = null; view = 'edit'; render(); return; }
+      if (a === 'edit') { editing = clone(byId(st, cur) || {}); photo = null; view = 'edit'; render(); return; }
+      if (a === 'askEve') { askEve(cur); return; }
       if (a === 'addEvent') { view = 'event'; render(); return; }
       if (a === 'back') { view = 'home'; photo = null; render(); return; }
+      if (a === 'cancel') { view = editing && editing.id ? 'view' : 'home'; photo = null; render(); return; }
+      if (a === 'noPhoto') { keepForm(); if (photo) { URL.revokeObjectURL(photo.url); photo = null; } editing.img = ''; renderEdit(); return; }
       if (a === 'start') {
         var v = window.EveApp ? await EveApp.ask({ title: '처음 만난 날', text: '예: 2026-07-03', input: st.start || '', ok: '바꾸기' }) : null;
-        if (v && parse(v.trim())) { st.start = v.trim(); render(); save('함께한 날'); } else if (v) EveApp.toast('2026-07-03 처럼 써 주세요');
+        if (v && parse(v.trim())) { var sv = v.trim(); save('함께한 날', function (d) { d.start = sv; }); render(); } else if (v) EveApp.toast('2026-07-03 처럼 써 주세요');
         return;
       }
       if (a === 'saveE') {
-        var t = $('#eT').value.trim(), d = $('#eD').value;
-        if (!t || !d) { if (window.EveApp) EveApp.toast('이름과 날짜를 채워 주세요'); return; }
-        st.events.push({ id: uid(), title: t, date: d, yearly: $('#eY').checked }); view = 'home'; render(); save('기념일'); return;
+        var t = $('#eT').value.trim(), dd = $('#eD').value;
+        if (!t || !dd) { if (window.EveApp) EveApp.toast('이름과 날짜를 채워 주세요'); return; }
+        var ev = { id: uid('e'), title: t, date: dd, yearly: $('#eY').checked };
+        view = 'home'; save('기념일', function (d) { d.events.push(ev); }); render(); return;
       }
       if (a === 'delA') {
-        if (window.EveApp && !(await EveApp.ask({ text: '이 추억을 지울까요?', ok: '지우기', danger: true }))) return;
-        st.album = st.album.filter(function (x) { return x.id !== editing.id; }); view = 'home'; render(); save('추억 지움'); return;
+        if (window.EveApp && !(await EveApp.ask({ text: '이 추억을 지울까요? 덧글도 같이 지워져요.', ok: '지우기', danger: true }))) return;
+        var did = editing.id; view = 'home'; save('추억 지움', function (d) { d.album = d.album.filter(function (x) { return x.id !== did; }); }); render(); return;
       }
       if (a === 'saveA') {
-        var it = Object.assign(editing, { title: $('#mT').value.trim(), place: $('#mP').value.trim(), date: $('#mD').value, memo: $('#mM').value.trim() });
+        keepForm();
+        var it = editing;
         if (!it.title) { if (window.EveApp) EveApp.toast('제목을 써 주세요'); return; }
+        var old = it.id ? byId(st, it.id) || {} : {};
         busy = true; renderEdit();
         try {
           if (photo) { var up = await Core.uploadImage(photo.file, 'album'); it.img = up.path; URL.revokeObjectURL(photo.url); photo = null; }
-          if (!it.id) { it.id = uid(); st.album.push(it); } else st.album = st.album.map(function (x) { return x.id === it.id ? it : x; });
-          busy = false; view = 'home'; render(); save('추억');
+          var isNew = !it.id; if (isNew) it.id = uid('a');
+          var changed = isNew || old.memo !== it.memo || (old.img || '') !== (it.img || '') || old.title !== it.title;   // 내용이 바뀌면 한마디를 새로
+          var f = { id: it.id, title: it.title, place: it.place, date: it.date, memo: it.memo, img: it.img || '' };
+          busy = false; cur = it.id; view = 'view';
+          var ok = await save('추억', function (d) {
+            var x = byId(d, f.id);
+            if (!x) d.album.push(Object.assign({ comments: [] }, f)); else { Object.assign(x, f); if (changed) delete x.eve; }
+          });
+          if (ok && changed) askEve(f.id);
         } catch (er) { busy = false; renderEdit(); if (window.EveApp) EveApp.err(er); }
       }
     });
+  }
+  function keepForm() {
+    if (!$('#mT')) return;
+    Object.assign(editing, { title: $('#mT').value.trim(), place: $('#mP').value.trim(), date: $('#mD').value, memo: $('#mM').value.trim() });
   }
 
   window.Memories = {
