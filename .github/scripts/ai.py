@@ -303,7 +303,7 @@ def load_store():
     view = []                       # AI 에게 보여 줄 땐 OOC 를 뺀 대화 (지시만 있던 메시지는 없는 걸로)
     for r in s['chat']:
         t = re.sub(r'[ \t]{2,}', ' ', OOC_RE.sub(' ', str(r.get('text') or ''))).strip()
-        if r.get('from') == 'me' and not t and not r.get('img'):
+        if r.get('from') == 'me' and not t and not r.get('img') and not r.get('stk'):
             continue
         view.append(dict(r, text=t))
     s['view'] = view
@@ -329,6 +329,8 @@ def history(store, cfg, n=None, days=None):
             rx = f"  [{C(cfg, 'user_name')}의 반응: {r['ureact']}]"
         elif r['from'] == 'me' and r.get('react'):
             rx = f"  [네가 단 반응: {r['react']}]"
+        if r.get('stk'):
+            return t + f"(이모티콘: {STICKERS.get(r['stk'], ('', r['stk']))[1]})" + rx
         if r.get('img'):
             return t + f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip() + rx
         return t + r['text'] + rx
@@ -539,6 +541,36 @@ def room_note():
     return f"# 펜트하우스 지금 모습 (하영이 '방' 탭에서 꾸미는 중)\n{clip(t, 400)}\n\n" if t else ''
 
 
+# ---------------------------------------------------------------- 이모티콘 (stickers.js 와 id 를 맞출 것)
+STICKERS = {
+    'fox_hehe': ('헤헤', '리본 단 사막여우(하영)가 눈웃음치며 헤헤 웃음 — 기분 좋음, 장난'),
+    'fox_love': ('사랑해', '리본 단 사막여우(하영)가 하트를 팡팡 날림 — 사랑해'),
+    'fox_pout': ('흥!', '리본 단 사막여우(하영)가 볼을 빵빵하게 부풀리고 삐짐 — 흥!'),
+    'fox_teary': ('훌쩍', '리본 단 사막여우(하영)가 눈물 글썽이며 훌쩍 — 서운함, 슬픔'),
+    'tiger_ok': ('확인.', '얼음 진 백호(이브)가 무표정하게 끄덕 — 확인했다'),
+    'tiger_blush': ('귀 빨개짐', '얼음 진 백호(이브)가 귀 끝이 빨개져 시선 피하며 하트를 슬쩍 — 부끄럽지만 좋다'),
+    'tiger_meal': ('식사는.', '얼음 진 백호(이브)가 밥그릇 내밀며 식사는. — 밥 먹어라'),
+    'tiger_hug': ('꼬옥', '얼음 진 백호(이브)가 꼬리로 하트를 꼬옥 감싸 안음 — 안아 주고 싶다'),
+}
+STK_LINE = re.compile(r'^\s*#\s*이모티콘\s*[:：]\s*(\S+)\s*$', re.M)
+
+
+def sticker_ok(store):
+    """최근 AI 메시지 15개 안에 이모티콘을 보냈으면 이번엔 안 보냄"""
+    return not any(r.get('stk') for r in [r for r in store['chat'] if r['from'] == 'ai'][-15:])
+
+
+def take_sticker(text, ok):
+    m = None
+    for m in STK_LINE.finditer(text):
+        pass
+    text = STK_LINE.sub('', text).strip()
+    if not ok or not m:
+        return text, None
+    k = m.group(1).strip()
+    return text, (k if k in STICKERS and k.startswith('tiger') else None)
+
+
 # ---------------------------------------------------------------- AI 이모지 반응
 REACT_LINE = re.compile(r'^\s*#\s*반응\s*[:：]\s*(\d+)\s*(\S{1,8})\s*$', re.M)
 
@@ -622,17 +654,24 @@ def make_chat(store, cfg):
     if imgs:
         prompt += fix_josa(f'\n- {u}이(가) 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.')
     can_react = react_ok(store, cfg)
+    can_stk = sticker_ok(store)
+    if can_stk:
+        prompt += ("\n- 아주 가끔(대화 열 번에 한 번쯤), 정말 어울릴 때만 백호 이모티콘을 하나 보낼 수 있어. 그럴 때만 답장 맨 마지막 줄에 '#이모티콘: 이름'. 대부분은 보내지 마.\n  "
+                   + ' / '.join(f'{k} = {v[1]}' for k, v in STICKERS.items() if k.startswith('tiger')))
     if can_react:
-        nums = '\n'.join(f"{i + 1}. {clip(r.get('text') or '(사진)', 60)}" for i, r in enumerate(pending[-6:]))
+        nums = '\n'.join(f"{i + 1}. {clip(r.get('text') or ('(이모티콘: ' + STICKERS.get(r['stk'], ('', ''))[0] + ')' if r.get('stk') else '(사진)'), 60)}" for i, r in enumerate(pending[-6:]))
         prompt += fix_josa(f"\n- 아주 가끔(대화 서너 번에 한 번쯤), {u}의 메시지에 정말 마음이 움직였을 때만 그 말풍선에 이모지 반응을 하나 달 수 있어. "
                            f"그럴 때만 답장 맨 마지막 줄에 '#반응: 번호 이모지' 형식으로 써 (예: #반응: 2 🥲). 대부분은 달지 마.\n"
                            f"  방금 온 메시지 번호:\n{nums}")
     text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
                          think_level=think(cfg, 'chat'), images=imgs)
     text, react = take_react(text, pending[-6:] if can_react else [])
+    text, stk = take_sticker(text, can_stk)
     at = stamp()
     patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in limit_rare(store, cfg, bubbles(cfg, text))],
              'answered_upto': max(r['at'] for r in pending)}
+    if stk:
+        patch['chat'].append({'id': new_id('a'), 'from': 'ai', 'text': '', 'stk': stk, 'at': at, 'model': model})
     if react:
         patch['react'] = react
     mem = make_memory(store, cfg, extra_chat=patch['chat'])
@@ -1038,7 +1077,7 @@ def main():
         patch = {'memory': mem} if mem else None
     if patch and C(cfg, 'push_replies') and not patch.get('push'):     # 답장·편지·답글 알림 (설정에서 켰을 때)
         if patch.get('chat'):
-            first = next((r['text'] for r in patch['chat'] if not PHOTO.fullmatch(r['text'])), '사진을 보냈어요')
+            first = next((r['text'] for r in patch['chat'] if r['text'] and not PHOTO.fullmatch(r['text'])), '이모티콘을 보냈어요' if any(r.get('stk') for r in patch['chat']) else '사진을 보냈어요')
             patch['push'] = {'title': C(cfg, 'ai_name'), 'body': clip(first, 90), 'tag': 'chat'}
         elif patch.get('letter'):
             patch['push'] = {'title': C(cfg, 'ai_name'), 'body': '편지가 도착했어요 ✉️', 'tag': 'letter'}

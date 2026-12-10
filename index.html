@@ -29,10 +29,12 @@
     <div id="list"></div>
     <div class="composer">
       <div class="attach hide" id="attach"><img id="attachImg" alt=""><button id="attachX" type="button">빼기</button></div>
+      <div class="stkpick hide" id="stkPick"></div>
       <div class="row-in">
         <button class="plus" id="btnPlus" aria-label="사진">＋</button>
         <input type="file" id="file" accept="image/*" hidden>
         <textarea id="input" rows="1" placeholder="메시지 입력"></textarea>
+        <button class="stkbtn" id="btnStk" type="button" aria-label="이모티콘"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5q3.5 3 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg></button>
         <button class="send" id="btnSend" aria-label="보내기" disabled>↑</button>
       </div>
     </div>
@@ -85,6 +87,7 @@
 <div id="toast"></div>
 
 <script src="core.js"></script>
+<script src="stickers.js"></script>
 <script src="status.js"></script>
 <script src="room.js"></script>
 <script src="memories.js"></script>

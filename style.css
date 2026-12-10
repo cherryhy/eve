@@ -489,3 +489,13 @@ a { color: #7fc4ff; }
 .msg.me .col { max-width: 86%; }
 .bub { padding: 8px 14px; line-height: 1.42; border-radius: 20px; }
 .bub { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* ==== 이모티콘 ==== */
+.stkbtn { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; color: #9fd3ff; display: grid; place-items: center; }
+.stkbtn.on { background: var(--chip); }
+.stkpick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px; margin-bottom: 8px; border-radius: 18px; background: rgba(17, 24, 39, .96); border: 1px solid var(--line); max-height: 46vh; overflow-y: auto; }
+.stkpick button { border: 0; background: rgba(255, 255, 255, .04); border-radius: 14px; padding: 4px; aspect-ratio: 1; }
+.stkpick button:active { transform: scale(.94); }
+.stkpick svg, .stk svg { display: block; width: 100%; height: auto; }
+.stk { width: 132px; max-width: 46vw; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .3)); animation: stkpop .35s ease-out; }
+@keyframes stkpop { from { transform: scale(.7); opacity: 0; } 70% { transform: scale(1.06); } }

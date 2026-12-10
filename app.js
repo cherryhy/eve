@@ -280,6 +280,7 @@
     var inner = '', parts = [];
     var photo = !me && PHOTO_RE.exec((m.text || '').trim());
     if (photo) parts.push('<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
+    else if (m.stk && window.Stickers) parts.push('<div class="stk">' + Stickers.svg(m.stk) + '</div>');   // 이모티콘
     else {
       if (m.img) parts.push('<img class="pic ' + (m.land ? 'land' : 'port') + '" data-img="' + esc(m.img) + '" alt="사진">');
       if (shown) parts.push('<div class="bub' + (m.img ? '' : ' top') + '">' + linkify(esc(shown)) + (first && !m.img ? '<i class="deco"></i>' : '') + '</div>');
@@ -336,7 +337,7 @@
   }
   function unanswered() {    // AI 가 아직 답하지 않은 내 메시지 (OOC 만 있던 것은 빼고)
     var upto = store.answered_upto || '';
-    return store.chat.filter(function (r) { return r.from === 'me' && r.at > upto && (oocStrip(r.text) || r.img); });
+    return store.chat.filter(function (r) { return r.from === 'me' && r.at > upto && (oocStrip(r.text) || r.img || r.stk); });
   }
   function renderChat(keepPos) {
     var atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
@@ -393,7 +394,7 @@
   function findMsg(id) { return store.chat.filter(function (m) { return m.id === id; })[0]; }
   function openMsgMenu(id) {
     var m = findMsg(id); if (!m) return;
-    menu(m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
+    menu(m.stk ? '(이모티콘)' : m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
       { label: m.fav ? '♥ 하트 빼기' : '♡ 하트', fn: function () { toggleFav(id); } },
       { label: '수정', fn: function () { editMsg(id); } },
       { label: '복사', fn: function () { copyText(m.text || ''); } },
@@ -403,7 +404,7 @@
   function openReact(id) {           // 이브 말풍선에 내 이모지 반응
     var m = findMsg(id); if (!m) return;
     var box = $('#menuIn'), ov = $('#menu');
-    box.innerHTML = '<div class="prev">' + esc(m.text || '(사진)') + '</div><div class="rxpick">' +
+    box.innerHTML = '<div class="prev">' + esc(m.stk ? '(이모티콘)' : m.text || '(사진)') + '</div><div class="rxpick">' +
       REACTS.map(function (e) { return '<button data-e="' + e + '" class="' + (m.ureact === e ? 'on' : '') + '" aria-label="' + e + ' 달기">' + e + '</button>'; }).join('') + '</div>' +
       (m.ureact ? '<button class="danger" data-e="">반응 지우기</button>' : '');
     ov.classList.remove('hide');
@@ -465,6 +466,24 @@
   function clearAttach() { if (attached) URL.revokeObjectURL(attached.url); attached = null; $('#attach').classList.add('hide'); autosize(); }
 
   var sending = false;
+  // ---------------------------------------------------------------- 이모티콘
+  function stkPick(open) {
+    var p = $('#stkPick');
+    if (open == null) open = p.classList.contains('hide');
+    if (open && !p.innerHTML && window.Stickers) p.innerHTML = Stickers.ids.map(function (id) { return '<button type="button" data-stk="' + id + '" aria-label="' + esc(Stickers.get(id).n) + '">' + Stickers.svg(id) + '</button>'; }).join('');
+    p.classList.toggle('hide', !open); $('#btnStk').classList.toggle('on', open);
+    if (open) scrollBottom();
+  }
+  $('#btnStk').addEventListener('click', function () { stkPick(); });
+  $('#stkPick').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-stk]'); if (!b) return;
+    stkPick(false);
+    var m = { id: uid('m'), from: 'me', text: '', stk: b.dataset.stk, at: stamp() };
+    store.chat.push(m); renderChat(false);
+    try { await saveChat(function (d) { if (!d.chat.some(function (x) { return x.id === m.id; })) d.chat.push(m); }, '이모티콘'); renderChat(); armWait(); }
+    catch (er) { store.chat = store.chat.filter(function (x) { return x.id !== m.id; }); renderChat(); handleErr(er); }
+  });
+
   async function send() {
     var text = input.value.replace(/\s+$/, '');
     if ((!text.trim() && !attached) || sending) return;
@@ -512,7 +531,7 @@
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   }
   function resultRow(m, q) {
-    var t = m.text ? (oocStrip(m.text) || 'OOC') : '(사진)';
+    var t = m.text ? (oocStrip(m.text) || 'OOC') : m.stk ? '(이모티콘)' : '(사진)';
     var h = esc(t.length > 120 ? t.slice(0, 120) + '…' : t);
     if (q) h = h.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[&<>"']/g, function (c) { return esc(c); }), 'gi'), function (x) { return '<mark>' + x + '</mark>'; });
     return '<button class="sres" data-jump="' + esc(m.id) + '"><small>' + esc((m.from === 'me' ? userName() : aiName()) + ' · ' + shortDay(m.at) + ' ' + hm(m.at)) + '</small>' + h + '</button>';
