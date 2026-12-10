@@ -251,14 +251,16 @@
   }
   function updateBusy() {
     var s = '';
-    if (busyWith('chat')) s = '입력 중…';
+    if (busyWith('chat')) s = '답장 중…';
+    else if (sendTimer && unanswered().length) s = '읽는 중…';
     else if (busyWith('letter')) s = '편지 쓰는 중…';
     else if (busyWith('reply')) s = '답글 쓰는 중…';
     else if (busyWith('memory')) s = '기억 정리 중…';
     else if (busyWith('album')) s = '추억 보는 중…';
     var sub = $('#hSub');
-    if (!s && window.EveStatus) { var es = EveStatus(); sub.textContent = es.t; sub.dataset.st = es.k; }   // 상태판
-    else { sub.textContent = s; delete sub.dataset.st; }
+    if (window.EveStatus) { var es = EveStatus(); sub.textContent = es.t + (s ? ' · ' + s : ''); sub.dataset.st = es.k; }   // 상태판 + 지금 하는 일
+    else sub.textContent = s;
+    sub.classList.toggle('doing', !!s);
   }
 
   // 저장 추적 (modifyJSON 이 끝나기 전엔 AI 를 부르지 않음)
@@ -312,6 +314,7 @@
     var left = lastMineAt() + waitMs() - Date.now();
     if (left < -3 * 60 * 1000) return;           // 오래전 일이면 ↻ 버튼으로
     sendTimer = setTimeout(runChat, Math.max(0, left));
+    updateBusy();
   }
   function unanswered() {    // AI 가 아직 답하지 않은 내 메시지 (OOC 만 있던 것은 빼고)
     var upto = store.answered_upto || '';
@@ -332,7 +335,6 @@
     }
     var h = start > 0 ? '<div class="more">위로 올리면 더 보여요</div>' : '';
     h += bubblesHTML(rows, { retryId: retryId });
-    if (!typing && pend.length && !retryId && waitMs() >= 15000) h += '<div class="wait now-wait">' + esc(aiName()) + iga(aiName()) + ' 읽는 중 <button class="mini" data-now="1">지금 답장 받기</button></div>';
     if (typing) h += '<div class="msg ai first typing"><div class="av"></div><div class="col"><div class="name">' + esc(aiName()) + '</div><div class="line"><div class="bub"><i></i><i></i><i></i></div></div></div></div>';
     if (!all.length && !typing) h = '<div class="empty">' + esc(aiName()) + '에게 첫 메시지를 보내 보세요</div>';
     list.innerHTML = h;

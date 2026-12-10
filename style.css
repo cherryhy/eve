@@ -480,3 +480,6 @@ a { color: #7fc4ff; }
 .rpet { position: absolute; left: 14%; bottom: 3%; width: 16%; z-index: 990; pointer-events: none; animation: rwander 14s ease-in-out infinite; }
 @keyframes rwander { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(150%); } 50% { transform: translateX(150%) scaleX(-1); } 95% { transform: translateX(0) scaleX(-1); } }
 .rshow { margin-top: 12px; }
+#hSub.doing { color: #ffd3e4; }
+#hSub.doing::before { animation: hdot 1.2s ease-in-out infinite; }
+@keyframes hdot { 50% { opacity: .3; } }
