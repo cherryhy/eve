@@ -14,14 +14,14 @@ on:
         required: true
         default: chat
         type: choice
-        options: [chat, letter, reply, memory, nudge, album]
+        options: [chat, letter, reply, memory, nudge, album, qa]
       date:
         description: '편지 날짜 YYYY-MM-DD (비우면 오늘)'
         required: false
         default: ''
         type: string
       target:
-        description: '추억 앨범 id (album 모드)'
+        description: '추억 앨범 id (album 모드) · 문답 날짜 (qa 모드)'
         required: false
         default: ''
         type: string

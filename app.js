@@ -112,7 +112,7 @@
     if (id === 'tabSettings' && !settingsDirty()) renderSettings();
     if (id === 'tabChat') scrollBottom();
     if (id === 'tabRoom' && window.Room) { Room.mount($('#roomBody')); Room.show(); }
-    if (id === 'tabMem' && window.Memories) { Memories.mount($('#memBody')); Memories.show(); }
+    if (id === 'tabMem' && window.Memories) { Memories.mount($('#memBody')); Memories.show(); QA.mount($('#qaBody')); QA.show(); }
   }
   $$('.tabs button').forEach(function (b) { b.addEventListener('click', function () { goTab(b.dataset.tab); }); });
 
@@ -964,7 +964,7 @@
   }
   async function boot() {
     if (!Core.token() || !Core.keyText()) return startSetup();
-    try { await loadAll(); }
+    try { await loadAll(); setTimeout(function () { if (window.QA) QA.preload(); }, 1500); }   // '추억' 탭 점(오늘 문답 안 했으면)
     catch (e) {
       if (e.code === 'badkey') { Core.keyText(''); return setupKey('이 기기의 열쇠가 맞지 않아요. 다시 넣어 주세요.'); }
       if (e.status === 401) { Core.token(''); return setupToken('토큰이 틀렸거나 만료됐어요. 새 토큰을 넣어 주세요.'); }
@@ -980,6 +980,11 @@
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };
   $('#roomShow').addEventListener('click', function () { if (window.Room) Room.showEve(); });
+  document.querySelector('#tabMem .seg').addEventListener('click', function (e) {     // 추억 탭: 오늘의 문답 / 추억 · 기념일
+    var b = e.target.closest('[data-sub]'); if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    $('#qaBody').classList.toggle('hide', b.dataset.sub !== 'qa'); $('#memBody').classList.toggle('hide', b.dataset.sub !== 'mem');
+  });
   updateBusy(); setInterval(function () { if (!document.hidden) updateBusy(); }, 60000);
   autosize();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

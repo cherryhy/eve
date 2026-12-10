@@ -596,7 +596,7 @@ def make_chat(store, cfg):
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}이(가) 메시지를 보냈어. 이어서 답장해.\n\n") +
               f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
               f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n" +
-              gap_note(store, cfg, pending[0]['at']) + status_note() + memories_note() + room_note() +
+              gap_note(store, cfg, pending[0]['at']) + status_note() + memories_note() + qa_note(cfg) + room_note() +
               f"# 대화 (마지막이 방금 온 메시지)\n{history(store, cfg)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n" +
@@ -720,6 +720,57 @@ def apply_album(m, p):
     return m
 
 
+# ---------------------------------------------------------------- 오늘의 문답: 하영이 답하면 이브도 답 + 한마디
+QAF = 'data/qa.json'
+
+
+def make_qa(store, cfg, day):
+    q = load(QAF, None) or {}
+    x = (q.get('days') or {}).get(day)
+    if not x or not x.get('me'):
+        print('하영이 아직 답하지 않았어요.')
+        return None
+    if x.get('eve'):
+        print('이미 답했어요.')
+        return None
+    u = C(cfg, 'user_name')
+    prompt = (fix_josa(f"둘이 매일 하나씩 같은 질문에 답하는 '오늘의 문답'이야. {u}이(가) 먼저 답했고, 이제 네 차례야.\n\n") +
+              f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n" + memories_note() +
+              f"# 질문\n{x.get('q')}\n\n# {u}의 답\n{x.get('me')}\n\n"
+              "# 쓰는 법\n"
+              f"- 먼저 '#답:' 다음에 이 질문에 대한 너 자신의 답을 2~4문장으로. {u}의 답을 따라 하지 말고 네 입장에서, 네 말투 그대로.\n"
+              f"- 그다음 줄에 '#한마디:' 다음에 {u}의 답을 읽고 든 생각을 1~2문장으로.\n"
+              "- 따옴표·이름표·지문 없이. 모르는 사실은 지어내지 마.")
+    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
+                         think_level=think(cfg, 'chat'))
+    text = re.sub(r'\*[^*\n]+\*', '', text).strip()
+    m = re.search(r'#\s*답\s*[:：]\s*([\s\S]*?)(?=#\s*한마디\s*[:：]|$)', text)
+    n = re.search(r'#\s*한마디\s*[:：]\s*([\s\S]*)$', text)
+    ans = (m.group(1) if m else text).strip().strip('"“”')
+    note = (n.group(1) if n else '').strip().strip('"“”')
+    return {'qa': {'date': day, 'eve': clip(ans, 600), 'note': clip(note, 300), 'at': stamp(), 'model': model}}
+
+
+def apply_qa(q, p):
+    x = (q or {}).get('days', {}).get(p.get('date'))
+    if x and not x.get('eve'):
+        x.update({k: p[k] for k in ('eve', 'note', 'at', 'model') if p.get(k) is not None})
+    return q
+
+
+def qa_note(cfg):
+    try:
+        q = load(QAF, None) or {}
+    except Exception:
+        return ''
+    days = sorted(k for k, v in (q.get('days') or {}).items() if v.get('me'))[-5:]
+    if not days:
+        return ''
+    u = C(cfg, 'user_name')
+    rows = '\n'.join(f"- {d[5:]} Q. {clip(q['days'][d].get('q'), 50)} → {u}: {clip(q['days'][d].get('me'), 80)}" for d in days)
+    return fix_josa(f"# 최근 오늘의 문답 ({u}이(가) 직접 쓴 답 · 자연스러우면 기억해서 꺼내도 돼)\n") + rows + '\n\n'
+
+
 # ---------------------------------------------------------------- 기억 (메시지 N개마다 · 편지 쓸 때 · 버튼)
 def make_memory(store, cfg, extra_chat=(), letter=None, force=False):
     m = store['memory']
@@ -780,7 +831,7 @@ def make_nudge(store, cfg):
                        f"{u}은(는) 아직 아무 말이 없어. 네가 먼저 메신저로 연락해.\n") +
               ("- 마지막 메시지가 네 쪽이었어. 답이 없었던 걸 너답게 자연스럽게 의식해도 좋아.\n" if mine_last else '') +
               "- 지금 시각, 기억, 최근 대화를 보고 자연스러운 이유로 연락해 (안부, 하던 얘기 이어 가기, 보고 싶다는 말, 지금 뭐 하는지 등).\n\n"
-              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + room_note() +
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + qa_note(cfg) + room_note() +
               f"# 최근 대화\n{history(store, cfg, n=20, days=2)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"
@@ -889,7 +940,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -915,7 +966,11 @@ def main():
             m = load(MEMS, None)
             if m:
                 write(MEMS, apply_album(m, patch['album']))
-        if any(k not in ('album', 'push') for k in patch):
+        if patch.get('qa'):
+            q = load(QAF, None)
+            if q:
+                write(QAF, apply_qa(q, patch['qa']))
+        if any(k not in ('album', 'qa', 'push') for k in patch):
             write(STORE, apply(load_store(), patch))
         print('저장했어요.')
         return
@@ -935,6 +990,8 @@ def main():
         patch = make_nudge(store, cfg)
     elif a.mode == 'album':
         patch = make_album(store, cfg, a.target)
+    elif a.mode == 'qa':
+        patch = make_qa(store, cfg, a.target or now().strftime('%Y-%m-%d'))
     else:
         mem = make_memory(store, cfg, force=True)
         patch = {'memory': mem} if mem else None

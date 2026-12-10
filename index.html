@@ -52,8 +52,9 @@
 
   <!-- 추억 -->
   <section class="tab" id="tabMem">
-    <header class="bar"><b class="bar-title">추억</b></header>
-    <div class="scroll" id="memBody"></div>
+    <header class="bar"><div class="seg"><button data-sub="qa" class="on">오늘의 문답</button><button data-sub="mem">추억 · 기념일</button></div></header>
+    <div class="scroll" id="qaBody"></div>
+    <div class="scroll hide" id="memBody"></div>
   </section>
 
   <!-- 설정 -->
@@ -86,6 +87,7 @@
 <script src="status.js"></script>
 <script src="room.js"></script>
 <script src="memories.js"></script>
+<script src="qa.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

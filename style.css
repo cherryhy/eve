@@ -416,3 +416,32 @@ a { color: #7fc4ff; }
 .cin button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--me); color: var(--me-text); font-size: 1.1em; font-weight: 700; }
 .mform .mini { margin: -4px 0 12px; }
 .en i { white-space: nowrap; display: inline-block; }
+
+/* ==== 오늘의 문답 ==== */
+.seg { display: flex; gap: 4px; background: var(--field); border-radius: 14px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--sub); border-radius: 11px; height: 34px; padding: 0 14px; font-size: .86em; }
+.seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.tabs button.dot { position: relative; }
+.tabs button.dot::after { content: ""; position: absolute; top: 5px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--me); box-shadow: 0 0 0 2px var(--tabs); }
+#qaBody { padding: 12px 14px 30px; }
+.qa { border-radius: 20px; padding: 16px; background: radial-gradient(120% 90% at 50% 0%, #2a3d6b, #141c33); border: 1px solid var(--line); }
+.qtop { display: flex; justify-content: space-between; font-size: .78em; color: #bfe4ff; margin-bottom: 8px; } .qtop b { color: var(--me); }
+.qq { font-size: 1.12em; font-weight: 700; line-height: 1.45; color: #fff; margin-bottom: 14px; word-break: keep-all; }
+.qa textarea { width: 100%; min-height: 110px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); color: var(--text); padding: 12px; font-size: 16px; line-height: 1.5; margin-bottom: 10px; }
+.qlock { text-align: center; font-size: .8em; color: var(--sub); margin-top: 10px; }
+.qa-a { border-radius: 14px; padding: 10px 14px; margin-top: 10px; }
+.qa-a.me { background: var(--me); color: var(--me-text); } .qa-a.eve { background: var(--ai); color: var(--ai-text); animation: gpop .4s ease-out; }
+.qw { font-size: .72em; font-weight: 700; opacity: .7; margin-bottom: 2px; }
+.qa-a p { margin: 0; line-height: 1.6; white-space: pre-wrap; font-size: .94em; }
+.qa-a .qnote { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #9fc4e4; font-size: .88em; }
+.qa-a .wait-t { color: #6b7d96; font-size: .86em; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qreward { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed #ff9ec6; background: rgba(255, 158, 198, .1); }
+.qreward.new { animation: gpop .5s ease-out; border-style: solid; }
+.qreward svg { width: 54px; height: 54px; flex: none; }
+.qreward b { display: block; font-size: .9em; } .qreward span { font-size: .76em; color: var(--sub); }
+.qreward.done { justify-content: center; font-size: .84em; color: var(--sub); }
+.qpast { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; font-size: .9em; }
+.qpast summary { cursor: pointer; font-weight: 600; line-height: 1.45; } .qpast summary span { color: var(--me); font-size: .82em; margin-right: 6px; }
+.qpast p { margin: 8px 0 0; line-height: 1.55; } .qpast p b { font-size: .8em; color: var(--sub); margin-right: 4px; }
+.more-q { display: block; margin: 6px auto 0; }
+.seg { flex: 1; } .seg button { flex: 1; white-space: nowrap; padding: 0 8px; }
