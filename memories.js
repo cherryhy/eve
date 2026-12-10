@@ -16,8 +16,11 @@
   function nice(s) { var d = parse(s); return d ? d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일' : '날짜 없음'; }
 
   var DEFAULT = {
-    start: '',
-    events: [],
+    start: '2026-07-03',
+    events: [
+      { id: 'e1', title: '이브 생일', date: '2000-12-24', yearly: true },
+      { id: 'e2', title: '하영(아이리스) 생일', date: '2000-10-12', yearly: true }
+    ],
     album: [
       { id: 'a1', title: '첫 만남', place: '두바이', date: '', memo: '“우와, 진짜 차갑게 생겼다.”' },
       { id: 'a2', title: '반지 맞춘 날', place: '도쿄 긴자', date: '', memo: '은색 트위스트 링, 왼손 약지.' },
@@ -54,8 +57,8 @@
     var s = parse(st.start), n = s ? days(s, parse(ymd(new Date()))) + 1 : 0;
     var up = upcoming().slice(0, 6);
     var h = s ? '<div class="dday"><div class="dlab">이온이랑 함께한 지</div><div class="dnum">D+' + n + '</div>' +
-      '<button class="dstart" data-act="start">' + esc(nice(st.start)) + '부터 · 바꾸기</button></div>'
-      : '<div class="dday"><div class="dlab">이온이랑 함께한 날</div><div class="dnum">D+?</div><button class="dstart" data-act="start">처음 사귄 날 정하기</button></div>';
+      '<button class="dstart" data-act="start">' + esc(nice(st.start)) + ' 처음 만난 날부터 · 바꾸기</button></div>'
+      : '<div class="dday"><div class="dlab">이온이랑 함께한 날</div><div class="dnum">D+?</div><button class="dstart" data-act="start">처음 만난 날 정하기</button></div>';
     h += '<div class="msec"><div class="mhead"><b>다가오는 날</b><button class="mini" data-act="addEvent">＋ 기념일 · 약속</button></div>' +
       (up.length ? up.map(function (u) {
         return '<div class="evt' + (u.d === 0 ? ' today' : '') + '"><span class="en">' + esc(u.name) + (u.yearly ? ' <i>매년</i>' : '') + '</span><span class="ed">' + esc(nice(u.date)) + '</span>' +
@@ -107,6 +110,11 @@
       try { var r = await Core.readJSON(FILE, null); st = r.data && r.data.album ? r.data : clone(DEFAULT); }
       catch (e) { st = clone(DEFAULT); if (window.EveApp) EveApp.err(e); }
       st.events = st.events || []; st.album = st.album || [];
+      if (!st.seeded) {                     // 하영이 알려 준 날짜 (한 번만 채움 · 지운 건 다시 안 넣음)
+        if (!st.start) st.start = DEFAULT.start;
+        DEFAULT.events.forEach(function (e) { if (!st.events.some(function (x) { return x.title === e.title; })) st.events.push(clone(e)); });
+        st.seeded = 1; save('기념일 채움');
+      }
       loaded = true; render();
     })();
     return loading;
@@ -129,8 +137,8 @@
       if (a === 'addEvent') { view = 'event'; render(); return; }
       if (a === 'back') { view = 'home'; photo = null; render(); return; }
       if (a === 'start') {
-        var v = window.EveApp ? await EveApp.ask({ title: '처음 사귄 날', text: '예: 2026-05-25', input: st.start || '', ok: '바꾸기' }) : null;
-        if (v && parse(v.trim())) { st.start = v.trim(); render(); save('함께한 날'); } else if (v) EveApp.toast('2026-05-25 처럼 써 주세요');
+        var v = window.EveApp ? await EveApp.ask({ title: '처음 만난 날', text: '예: 2026-07-03', input: st.start || '', ok: '바꾸기' }) : null;
+        if (v && parse(v.trim())) { st.start = v.trim(); render(); save('함께한 날'); } else if (v) EveApp.toast('2026-07-03 처럼 써 주세요');
         return;
       }
       if (a === 'saveE') {

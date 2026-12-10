@@ -491,7 +491,7 @@ def memories_note():
     try:
         s = datetime.strptime(m.get('start') or '', '%Y-%m-%d').date()
         n = (t0 - s).days + 1
-        lines.append(f'오늘은 사귄 지 {n}일째.')
+        lines.append(f'오늘은 처음 만난 지 {n}일째.')
         if n % 100 == 0:
             lines.append(f'★ 오늘이 {n}일 기념일이야. 먼저 꼭 챙겨.')
         nxt = (n // 100 + 1) * 100
@@ -511,11 +511,13 @@ def memories_note():
                 d = d.replace(year=t0.year) if (d.month, d.day) >= (t0.month, t0.day) else d.replace(year=t0.year + 1)
             except ValueError:          # 2월 29일
                 continue
-        left = (d - t0).days
+        left, title = (d - t0).days, clip(e.get('title'), 30)
+        mine = any(w in title for w in ('이브', '이온'))          # 이브 자기 생일 · 기념일
         if left == 0:
-            lines.append(f"★ 오늘은 '{clip(e.get('title'), 30)}'. 먼저 챙겨.")
-        elif 0 < left <= 3:
-            lines.append(f"'{clip(e.get('title'), 30)}'까지 {left}일 남음.")
+            lines.append(f"★ 오늘은 네 날이야 ('{title}'). 하영이 챙겨 주면 서툴게, 그래도 진심으로 기뻐해." if mine
+                         else f"★ 오늘은 '{title}'. 먼저 꼭 챙겨.")
+        elif 0 < left <= (3 if mine else 7):
+            lines.append(f"'{title}'까지 {left}일 남음." + ('' if mine else ' 미리 신경 써.'))
     album = m.get('album') or []
     for a in album:
         d = a.get('date') or ''
