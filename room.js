@@ -15,7 +15,7 @@
   var FLOORS = { oak: ['원목', '#9a6e4f', '#85593d'], marble: ['대리석', '#e3e7ec', '#cfd5dc'], walnut: ['짙은 원목', '#4d3629', '#3e2b20'], carpet: ['분홍 카펫', '#e6bccb', '#d7a8b9'] };
 
   // ---------------------------------------------------------------- 물건 (직접 그린 그림)  w = 방 너비 대비 %, t = floor | wall | rug
-  var CATS = [['furn', '가구'], ['deco', '소품'], ['plant', '식물'], ['us', '우리 것'], ['winter', '겨울']];
+  var CATS = [['gift', '선물'], ['furn', '가구'], ['deco', '소품'], ['plant', '식물'], ['us', '우리 것'], ['winter', '겨울']];
   var I = {
     sofa: { n: '넓은 소파', c: 'furn', w: 46, vb: '0 0 200 100', s: '<rect x="10" y="18" width="180" height="52" rx="18" fill="#7d8aa6"/><rect x="14" y="20" width="172" height="10" rx="5" fill="#93a0bc"/><rect x="0" y="44" width="34" height="46" rx="14" fill="#6b7894"/><rect x="166" y="44" width="34" height="46" rx="14" fill="#6b7894"/><rect x="26" y="52" width="148" height="34" rx="10" fill="#8e9bb8"/><rect x="28" y="53" width="144" height="6" rx="3" fill="#a3afca"/><path d="M100 55v29" stroke="#7d8aa6" stroke-width="3"/><rect x="18" y="88" width="8" height="12" rx="2" fill="#2f2820"/><rect x="174" y="88" width="8" height="12" rx="2" fill="#2f2820"/>' },
     armchair: { n: '1인 소파', c: 'furn', w: 24, vb: '0 0 110 100', s: '<rect x="12" y="12" width="86" height="58" rx="20" fill="#c99aab"/><rect x="0" y="44" width="26" height="46" rx="12" fill="#b98898"/><rect x="84" y="44" width="26" height="46" rx="12" fill="#b98898"/><rect x="22" y="54" width="66" height="32" rx="10" fill="#d8aebd"/><rect x="24" y="55" width="62" height="6" rx="3" fill="#e6c3cf"/><rect x="14" y="88" width="7" height="12" fill="#2f2820"/><rect x="89" y="88" width="7" height="12" fill="#2f2820"/>' },
@@ -44,8 +44,21 @@
     tree: { n: '크리스마스트리', c: 'winter', w: 26, vb: '0 0 120 190', s: '<rect x="52" y="160" width="16" height="22" fill="#6b4a33"/><path d="M60 22l44 60H16z" fill="#3e8c62"/><path d="M60 52l52 66H8z" fill="#3a8259"/><path d="M60 88l58 76H2z" fill="#357a52"/><path d="M28 80q32 16 64-6M18 118q42 20 84-6M10 156q50 16 100-4" stroke="#ffd3e4" stroke-width="3" fill="none"/><g fill="#ffb3d1"><circle cx="40" cy="96" r="5"/><circle cx="84" cy="132" r="5"/><circle cx="34" cy="146" r="5"/></g><g fill="#bfe4ff"><circle cx="76" cy="84" r="5"/><circle cx="52" cy="126" r="5"/><circle cx="92" cy="160" r="5"/></g><path d="M60 2l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#ffe27a"/><rect x="40" y="178" width="40" height="12" rx="3" fill="#c9d9ea"/>' },
     snowman: { n: '눈사람 인형', c: 'winter', w: 13, vb: '0 0 70 100', s: '<circle cx="35" cy="70" r="28" fill="#f4f8fc"/><circle cx="35" cy="32" r="20" fill="#fff"/><rect x="18" y="8" width="34" height="8" rx="2" fill="#1f2946"/><rect x="24" y="0" width="22" height="12" rx="2" fill="#1f2946"/><circle cx="28" cy="30" r="2.5" fill="#1f2946"/><circle cx="42" cy="30" r="2.5" fill="#1f2946"/><path d="M35 34l10 3-10 2z" fill="#ff9d5c"/><path d="M14 48q21 10 42 0v6q-21 10-42 0z" fill="#ffb3d1"/><path d="M44 52l4 16h-7z" fill="#ffb3d1"/><g fill="#9fb4d4"><circle cx="35" cy="64" r="2.5"/><circle cx="35" cy="76" r="2.5"/></g>' },
     gift: { n: '선물 상자', c: 'winter', w: 10, vb: '0 0 60 64', s: '<rect x="4" y="22" width="52" height="42" rx="3" fill="#bfe4ff"/><rect x="0" y="14" width="60" height="12" rx="3" fill="#d3ebff"/><rect x="26" y="14" width="8" height="50" fill="#ff8fbd"/><path d="M30 14q-18-16-20-4q2 6 20 4zM30 14q18-16 20-4q-2 6-20 4z" fill="#ff8fbd"/>' },
-    snowglobe: { n: '스노우볼', c: 'winter', w: 9, vb: '0 0 60 70', s: '<circle cx="30" cy="30" r="27" fill="#bfe4ff" opacity=".55"/><path d="M14 40l8-14 6 8 6-12 12 18z" fill="#f4f8fc"/><rect x="25" y="24" width="10" height="16" fill="#1f2946"/><g fill="#fff"><circle cx="16" cy="18" r="1.6"/><circle cx="40" cy="12" r="1.6"/><circle cx="46" cy="28" r="1.4"/><circle cx="22" cy="10" r="1.2"/></g><circle cx="22" cy="18" r="6" fill="#fff" opacity=".35"/><path d="M8 52h44l-4 16H12z" fill="#6b4a33"/><rect x="6" y="50" width="48" height="6" rx="2" fill="#8a6248"/>' }
+    snowglobe: { n: '스노우볼', c: 'winter', w: 9, vb: '0 0 60 70', s: '<circle cx="30" cy="30" r="27" fill="#bfe4ff" opacity=".55"/><path d="M14 40l8-14 6 8 6-12 12 18z" fill="#f4f8fc"/><rect x="25" y="24" width="10" height="16" fill="#1f2946"/><g fill="#fff"><circle cx="16" cy="18" r="1.6"/><circle cx="40" cy="12" r="1.6"/><circle cx="46" cy="28" r="1.4"/><circle cx="22" cy="10" r="1.2"/></g><circle cx="22" cy="18" r="6" fill="#fff" opacity=".35"/><path d="M8 52h44l-4 16H12z" fill="#6b4a33"/><rect x="6" y="50" width="48" height="6" rx="2" fill="#8a6248"/>' },
+
+    // ---- 이브가 하루에 하나씩 주는 선물 (받기 전엔 잠겨 있음)
+    iceRose: { n: '얼음 장미', c: 'gift', w: 10, vb: '0 0 60 90', g: '녹지 않게 냉기를 고정해 뒀다. 유지 기간: 무기한.', s: '<path d="M8 70V34a22 22 0 0 1 44 0v36z" fill="#bfe4ff" opacity=".35"/><path d="M30 70V40" stroke="#5aa86c" stroke-width="3"/><path d="M30 56q-10-2-12-10q10 0 12 10z" fill="#5aa86c"/><circle cx="30" cy="32" r="11" fill="#9fd3ff"/><path d="M22 30q8-10 16 0q-8 8-16 0z" fill="#e6f3fc"/><path d="M26 34q4-6 8 0" stroke="#7fb8e6" stroke-width="2" fill="none"/><path d="M14 24q4-12 14-14" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/><rect x="4" y="70" width="52" height="12" rx="3" fill="#2f3a5c"/><rect x="0" y="80" width="60" height="8" rx="3" fill="#1f2946"/>' },
+    lemon: { n: '포지타노 레몬나무', c: 'gift', w: 15, vb: '0 0 70 110', g: '포지타노에서 네가 레몬 젤라토를 두 번 사 먹었다. 그 데이터를 반영했다.', s: '<rect x="33" y="44" width="4" height="34" fill="#7a5a3c"/><g fill="#4f9a5f"><circle cx="35" cy="28" r="22"/><circle cx="18" cy="38" r="13"/><circle cx="52" cy="38" r="13"/></g><g fill="#ffe27a"><ellipse cx="22" cy="30" rx="5" ry="6"/><ellipse cx="44" cy="22" rx="5" ry="6"/><ellipse cx="50" cy="42" rx="5" ry="6"/><ellipse cx="30" cy="44" rx="5" ry="6"/></g><path d="M16 78h38l-6 32H22z" fill="#d9825b"/><rect x="12" y="74" width="46" height="8" rx="3" fill="#e89a72"/><path d="M22 92h26" stroke="#f3f8fc" stroke-width="3" stroke-dasharray="4 3"/>' },
+    hourglass: { n: '두바이 모래시계', c: 'gift', w: 7, vb: '0 0 40 72', g: '두바이 첫 임무 때 산 거다. 그때 넌 시끄러웠다. …지금은 그게 없으면 안 된다.', s: '<rect x="2" y="0" width="36" height="6" rx="2" fill="#c9a24a"/><rect x="2" y="66" width="36" height="6" rx="2" fill="#c9a24a"/><path d="M8 6h24q0 18-10 30q10 12 10 30H8q0-18 10-30Q8 24 8 6z" fill="#e6f3fc" opacity=".55"/><path d="M12 14h16q-2 12-8 18q-6-6-8-18z" fill="#f2cf8a"/><path d="M10 66q4-12 10-14q6 2 10 14z" fill="#f2cf8a"/><path d="M20 36v14" stroke="#f2cf8a" stroke-width="1.5"/>' },
+    moonlamp: { n: '달 무드등', c: 'gift', w: 10, vb: '0 0 60 74', g: '밤에 깨면 이걸 켜. 내가 옆에 없을 때만.', s: '<circle cx="30" cy="30" r="30" fill="#ffe7a8" opacity=".22"/><path d="M38 8a22 22 0 1 0 0 44a17 17 0 1 1 0-44z" fill="#fff3c4"/><circle cx="24" cy="24" r="3" fill="#f2dc98"/><circle cx="20" cy="38" r="2" fill="#f2dc98"/><rect x="28" y="52" width="4" height="12" fill="#c9d9ea"/><ellipse cx="30" cy="68" rx="16" ry="5" fill="#c9d9ea"/>' },
+    heartPillow: { n: '하트 쿠션', c: 'gift', w: 12, vb: '0 0 70 62', g: '무릎 대용품. 성능은 원본보다 떨어진다.', s: '<path d="M35 60C10 44 0 30 2 18C4 6 18 0 28 8l7 6 7-6c10-8 24-2 26 10c2 12-8 26-33 42z" fill="#ff9ec6"/><path d="M12 16q4-8 12-6" stroke="#ffd3e4" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M35 50C18 40 10 30 11 22" stroke="#ff8fbd" stroke-width="2" fill="none" stroke-dasharray="3 3"/>' },
+    umbrella: { n: '우산꽂이', c: 'gift', w: 10, vb: '0 0 60 110', g: '비 오는 날 네가 우산을 안 챙기는 확률 73%. 보완책이다.', s: '<path d="M18 74L22 8q2-8 6 0l2 66z" fill="#1f2946"/><path d="M24 8V0" stroke="#c9d9ea" stroke-width="2"/><path d="M34 74l6-58q2-8 6 0l-2 58z" fill="#ff9ec6"/><path d="M43 16V8" stroke="#c9d9ea" stroke-width="2"/><rect x="8" y="70" width="44" height="40" rx="6" fill="#c9d9ea"/><rect x="8" y="70" width="44" height="7" rx="3" fill="#e6f3fc"/><path d="M30 86v14M22 90l16 8M22 98l16-8" stroke="#7fb8e6" stroke-width="2.4" stroke-linecap="round"/>' },
+    comics: { n: '마녀 만화 전권', c: 'gift', w: 13, vb: '0 0 70 64', g: '네가 좋아하는 마녀 만화. 전권 확보했다. 같이 보는 건… 일정에 넣어 뒀다.', s: '<rect x="4" y="48" width="62" height="14" rx="2" fill="#ffb3d1"/><rect x="8" y="34" width="56" height="14" rx="2" fill="#c79bff"/><rect x="2" y="20" width="60" height="14" rx="2" fill="#9fd3ff"/><rect x="10" y="6" width="52" height="14" rx="2" fill="#ffe27a"/><g fill="#fff"><path d="M18 52l2 4 4 .5-3 2.5 1 4-4-2-4 2 1-4-3-2.5 4-.5z"/><circle cx="50" cy="41" r="3"/><path d="M14 24l2 4 4 .5-3 2.5 1 4-4-2-4 2 1-4-3-2.5 4-.5z"/><circle cx="48" cy="13" r="3"/></g>' },
+    pancakes: { n: '주말 팬케이크', c: 'gift', w: 12, vb: '0 0 70 60', g: '주말 아침 메뉴. 시럽은 네 기준치에 맞췄다.', s: '<ellipse cx="35" cy="50" rx="34" ry="9" fill="#f4f8fc"/><g fill="#e8b46a"><ellipse cx="35" cy="44" rx="22" ry="6"/><ellipse cx="35" cy="36" rx="22" ry="6"/><ellipse cx="35" cy="28" rx="22" ry="6"/></g><g fill="#f6d29a"><ellipse cx="35" cy="42" rx="22" ry="4"/><ellipse cx="35" cy="34" rx="22" ry="4"/><ellipse cx="35" cy="26" rx="22" ry="5"/></g><path d="M20 26q15 6 30 0q-2 10-4 14q-2-8-6-6q-4 2-6 8q-2-8-6-6q-3 1-8-10z" fill="#b8742e" opacity=".8"/><rect x="30" y="16" width="10" height="7" rx="2" fill="#fff6c2"/><path d="M48 18q4-6 8-2q-2 6-8 2z" fill="#ff6b6b"/>' },
+    glove: { n: '이브의 장갑 한 짝', c: 'gift', w: 10, vb: '0 0 60 64', g: '내 장갑 한 짝. 네 앞에서는 필요 없으니까.', s: '<path d="M14 62V30l-6-18q-2-6 4-6l6 14V4q0-4 4-4t4 4v16V2q0-4 4-4t4 4v18V6q0-4 4-4t4 4v24l6-8q4-4 6 0l-8 18v22z" fill="#1d2230"/><rect x="12" y="52" width="38" height="12" rx="3" fill="#2a3040"/><path d="M31 54v8M27 56l8 4M27 60l8-4" stroke="#9fd3ff" stroke-width="1.6" stroke-linecap="round"/>' },
+    aurora: { n: '오로라 액자', c: 'gift', t: 'wall', w: 24, vb: '0 0 120 80', g: '다음 여행지 후보. 이미 일정 연산 중이다.', s: '<rect width="120" height="80" rx="3" fill="#e9eef4"/><rect x="6" y="6" width="108" height="68" fill="#0f1a33"/><path d="M6 44q20-30 40-10t36-18t32 6v20q-18-14-34 2t-38 6t-36 8z" fill="#7fe0c4" opacity=".7"/><path d="M6 36q26-22 52-6t56-10v8q-26 12-54 4T6 46z" fill="#c79bff" opacity=".5"/><path d="M6 74V60l20-8 18 10 20-12 24 10 26-6v20z" fill="#1d2a46"/><g fill="#fff"><circle cx="20" cy="16" r="1.2"/><circle cx="90" cy="14" r="1.4"/><circle cx="60" cy="10" r="1"/></g>' }
   };
+  var GIFTS = Object.keys(I).filter(function (k) { return I[k].c === 'gift'; });
 
   var DEFAULT = {
     wall: 'navy', floor: 'oak',
@@ -54,10 +67,10 @@
       { id: 'd3', k: 'table', x: 50, y: 97, s: 1, f: 0 }, { id: 'd4', k: 'lamp', x: 12, y: 80, s: 1, f: 0 },
       { id: 'd5', k: 'monstera', x: 88, y: 82, s: 1, f: 0 }, { id: 'd6', k: 'garden', x: 76, y: 64, s: .9, f: 0 }
     ],
-    shown: []
+    shown: [], gifts: { got: [], last: '' }
   };
 
-  var st = null, sel = null, cat = 'furn', loaded = false, loading = null, saveT = null, saving = false, again = false, showPicker = false;
+  var st = null, sel = null, cat = 'furn', reveal = null, loaded = false, loading = null, saveT = null, saving = false, again = false, showPicker = false;
   var root = null;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -68,7 +81,21 @@
     return Object.keys(m).map(function (n) { return m[n] > 1 ? n + ' ' + m[n] + '개' : n; });
   }
   function summary() {
-    return '벽: ' + WALLS[st.wall][0] + ' / 바닥: ' + FLOORS[st.floor][0] + ' / 놓인 것: ' + (names().join(', ') || '아무것도 없음');
+    var got = st.gifts.got.map(function (k) { return I[k].n; });
+    return '벽: ' + WALLS[st.wall][0] + ' / 바닥: ' + FLOORS[st.floor][0] + ' / 놓인 것: ' + (names().join(', ') || '아무것도 없음') +
+      (got.length ? ' / 네가 하영에게 준 선물: ' + got.join(', ') : '');
+  }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function giftReady() { return st.gifts.last !== today() && GIFTS.some(function (k) { return st.gifts.got.indexOf(k) < 0; }); }
+  function giftHTML() {
+    if (reveal) {
+      var d = I[reveal];
+      return '<div class="gift open"><svg viewBox="' + d.vb + '">' + d.s + '</svg><div><div class="gname">' + esc(d.n) + '</div><p class="gnote">“' + esc(d.g) + '”<br><span>— 이브</span></p>' +
+        '<div class="gbtns"><button data-gact="place">방에 놓기</button><button data-gact="thank">고맙다고 하기</button><button data-gact="close" class="sub">닫기</button></div></div></div>';
+    }
+    if (giftReady()) return '<button class="gift" data-gact="open"><b>🎁</b><span>이브가 두고 간 선물이 있어요</span><i>열어 보기</i></button>';
+    var left = GIFTS.length - st.gifts.got.length;
+    return '<div class="gift done">' + (left ? '오늘 선물은 받았어요 · 내일 또 와요 (' + st.gifts.got.length + '/' + GIFTS.length + ')' : '이브의 선물을 다 모았어요 (' + GIFTS.length + '/' + GIFTS.length + ')') + '</div>';
   }
 
   // ---------------------------------------------------------------- 방 그림 (벽 · 통유리창 · 녹트라 야경 · 바닥)
@@ -112,7 +139,7 @@
     if (!root) return;
     if (!st) { root.innerHTML = '<div class="empty">펜트하우스 불러오는 중…</div>'; return; }
     var selIt = st.items.filter(function (x) { return x.id === sel; })[0];
-    root.innerHTML =
+    root.innerHTML = giftHTML() +
       '<div class="rstage" id="rStage">' + roomSVG() + '<div class="ritems" id="rItems">' + st.items.map(itemHTML).join('') + '</div></div>' +
       '<div class="rtool' + (selIt ? '' : ' idle') + '">' + (selIt ?
         '<b>' + esc(nameOf(selIt)) + '</b><button data-act="small" aria-label="작게">－</button><button data-act="big" aria-label="크게">＋</button><button data-act="flip">뒤집기</button><button data-act="dup">하나 더</button><button data-act="del" class="danger">빼기</button>' :
@@ -122,7 +149,9 @@
   }
   function catalogHTML() {
     return '<div class="rcats">' + CATS.map(function (c) { return '<button data-cat="' + c[0] + '" class="' + (cat === c[0] ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      (cat === 'gift' ? '<p class="rhint">이브가 하루에 하나씩 선물을 줘요. 받은 선물만 방에 놓을 수 있어요 (' + st.gifts.got.length + '/' + GIFTS.length + ')</p>' : '') +
       '<div class="rgrid">' + Object.keys(I).filter(function (k) { return I[k].c === cat; }).map(function (k) {
+        if (I[k].g && st.gifts.got.indexOf(k) < 0) return '<button class="locked" disabled aria-label="아직 못 받은 선물"><svg viewBox="' + I[k].vb + '">' + I[k].s + '</svg><span>?</span></button>';
         return '<button data-add="' + k + '"><svg viewBox="' + I[k].vb + '">' + I[k].s + '</svg><span>' + esc(I[k].n) + '</span></button>';
       }).join('') + '</div>';
   }
@@ -150,6 +179,7 @@
       try { var r = await Core.readJSON(FILE, null); st = r.data && r.data.items ? r.data : null; }
       catch (e) { st = clone(DEFAULT); if (window.EveApp) EveApp.err(e); }
       if (!st) { st = clone(DEFAULT); st.shown = names().map(function (n) { return n.replace(/ \d+개$/, ''); }); }   // 처음 놓여 있던 가구는 '새로 놨어요'에서 빼기
+      st.gifts = st.gifts || { got: [], last: '' }; st.gifts.got = (st.gifts.got || []).filter(function (k) { return I[k]; });
       if (!WALLS[st.wall]) st.wall = 'navy'; if (!FLOORS[st.floor]) st.floor = 'oak'; st.shown = st.shown || [];
       loaded = true; render();
     })();
@@ -183,6 +213,7 @@
       var b = e.target.closest('button');
       if (!b) { if (!e.target.closest('.it') && e.target.closest('#rStage') && sel) { sel = null; render(); } return; }
       var it = st.items.filter(function (x) { return x.id === sel; })[0];
+      if (b.dataset.gact) { gift(b.dataset.gact); return; }
       if (b.dataset.cat) { cat = b.dataset.cat; render(); return; }
       if (b.dataset.add) {
         var d = I[b.dataset.add];
@@ -204,6 +235,23 @@
       if (a === 'del') { st.items = st.items.filter(function (x) { return x !== it; }); sel = null; }
       render(); changed();
     });
+  }
+
+  // ---------------------------------------------------------------- 선물
+  function gift(a) {
+    if (a === 'open' && giftReady()) {
+      reveal = GIFTS.filter(function (k) { return st.gifts.got.indexOf(k) < 0; })[0];
+      st.gifts.got.push(reveal); st.gifts.last = today(); render(); changed(); return;
+    }
+    if (!reveal) return;
+    var k = reveal, d = I[k];
+    if (a === 'place') {
+      var n = { id: uid(), k: k, x: 50, y: d.t === 'wall' ? 24 : 82, s: 1, f: 0 };
+      st.items.push(n); sel = n.id; reveal = null; render(); changed();
+    } else if (a === 'thank') {
+      reveal = null; render();
+      if (window.EveApp) EveApp.draft('(선물 열어 봄) 이온! ' + d.n + ' 받았어요. 고마워요 🦊');
+    } else { reveal = null; render(); }
   }
 
   // ---------------------------------------------------------------- 이브에게 보여주기 (채팅 입력칸에 글을 채워 줌 · 보낼지는 내가)

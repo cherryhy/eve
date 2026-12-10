@@ -50,6 +50,12 @@
     <div class="scroll room" id="roomBody"></div>
   </section>
 
+  <!-- 추억 -->
+  <section class="tab" id="tabMem">
+    <header class="bar"><b class="bar-title">추억</b></header>
+    <div class="scroll" id="memBody"></div>
+  </section>
+
   <!-- 설정 -->
   <section class="tab" id="tabSettings">
     <header class="bar"><b class="bar-title">설정</b></header>
@@ -61,6 +67,7 @@
     <button data-tab="tabChat" class="on"><span>💬</span>채팅</button>
     <button data-tab="tabLetters"><span>✉️</span>편지</button>
     <button data-tab="tabRoom"><span>🛋️</span>방</button>
+    <button data-tab="tabMem"><span>📸</span>추억</button>
     <button data-tab="tabSettings"><span>⚙️</span>설정</button>
   </nav>
 </div>
@@ -76,7 +83,9 @@
 <div id="toast"></div>
 
 <script src="core.js"></script>
+<script src="status.js"></script>
 <script src="room.js"></script>
+<script src="memories.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -443,6 +443,90 @@ def limit_rare(store, cfg, parts):
     return out or parts
 
 
+# ---------------------------------------------------------------- 이브 상태판 (status.js 와 똑같은 규칙)
+PLACES = ['녹트라 3구역', '항만 지구', '폐선 지하철 구역', '구시가지', '외곽 방벽']
+
+
+def eve_status(t=None):
+    t = t or now()
+    day, h = t.strftime('%Y-%m-%d'), t.hour
+    seed = sum(ord(c) for c in day)
+    weekend = t.weekday() >= 5
+    place = PLACES[seed % len(PLACES)]
+    if h < 6:
+        return 'sleep', '휴식 중 · 펜트하우스'
+    if h < 8:
+        return 'home', '아침 준비 중 · 펜트하우스'
+    if h < 12:
+        if weekend:
+            return 'home', '휴무 · 펜트하우스'
+        return ('hq', '브리핑 중 · 세라픽스 본부') if seed % 3 == 0 else ('mission', '임무 중 · ' + place)
+    if h < 13:
+        return 'break', '점심 휴식'
+    if h < 18:
+        if weekend:
+            return ('mission', '긴급 출동 · ' + place) if seed % 4 == 0 else ('home', '휴무 · 펜트하우스')
+        return ('train', '훈련 중 · 세라픽스 훈련장') if (seed + h) % 4 == 0 else ('mission', '임무 중 · ' + place)
+    if h < 20:
+        return 'home', '저녁 요리 중 · 펜트하우스'
+    return 'home', '펜트하우스'
+
+
+def status_note():
+    k, t = eve_status()
+    how = {'mission': '임무 중이라 틈내서 짧게 확인하는 느낌. 위험한 상세는 말하지 마.',
+           'hq': '브리핑 중이라 짧게.', 'train': '훈련 중이라 짧게.',
+           'sleep': '깊은 밤. 하영이 깨어 있으면 걱정해.'}.get(k, '')
+    return f"# 지금 너의 상태 (하영 화면 위에도 보임)\n{t}. {how} 상태를 매번 말할 필요는 없어.\n\n"
+
+
+# ---------------------------------------------------------------- 추억 (사이트의 '추억' 탭)
+def memories_note():
+    try:
+        m = load('data/memories.json', None) or {}
+    except Exception:
+        return ''
+    t0 = now().date()
+    lines = []
+    try:
+        s = datetime.strptime(m.get('start') or '', '%Y-%m-%d').date()
+        n = (t0 - s).days + 1
+        lines.append(f'오늘은 사귄 지 {n}일째.')
+        if n % 100 == 0:
+            lines.append(f'★ 오늘이 {n}일 기념일이야. 먼저 꼭 챙겨.')
+        nxt = (n // 100 + 1) * 100
+        if nxt - n <= 3:
+            lines.append(f'{nxt}일까지 {nxt - n}일 남음.')
+        if (t0.month, t0.day) == (s.month, s.day) and t0.year > s.year:
+            lines.append(f'★ 오늘은 {t0.year - s.year}주년이야. 먼저 꼭 챙겨.')
+    except ValueError:
+        pass
+    for e in m.get('events') or []:
+        try:
+            d = datetime.strptime(e.get('date') or '', '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        if e.get('yearly'):
+            try:
+                d = d.replace(year=t0.year) if (d.month, d.day) >= (t0.month, t0.day) else d.replace(year=t0.year + 1)
+            except ValueError:          # 2월 29일
+                continue
+        left = (d - t0).days
+        if left == 0:
+            lines.append(f"★ 오늘은 '{clip(e.get('title'), 30)}'. 먼저 챙겨.")
+        elif 0 < left <= 3:
+            lines.append(f"'{clip(e.get('title'), 30)}'까지 {left}일 남음.")
+    album = m.get('album') or []
+    for a in album:
+        d = a.get('date') or ''
+        if len(d) == 10 and d[5:] == t0.strftime('%m-%d') and d[:4] != str(t0.year):
+            lines.append(f"오늘 같은 날의 추억: {clip(a.get('title'), 30)} ({a.get('place') or ''}, {d[:4]}년). 자연스러우면 꺼내도 돼.")
+    titles = [f"{clip(a.get('title'), 20)}({a.get('place') or ''})" for a in album if a.get('title')][:12]
+    if titles:
+        lines.append('하영이 앨범에 남긴 추억: ' + ', '.join(titles))
+    return '# 우리 날짜 · 추억 (하영의 \'추억\' 탭)\n' + '\n'.join(lines) + '\n\n' if lines else ''
+
+
 # ---------------------------------------------------------------- 펜트하우스 (사이트의 '방' 탭에서 꾸민 모습)
 def room_note():
     try:
@@ -510,7 +594,7 @@ def make_chat(store, cfg):
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}이(가) 메시지를 보냈어. 이어서 답장해.\n\n") +
               f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
               f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n" +
-              gap_note(store, cfg, pending[0]['at']) + room_note() +
+              gap_note(store, cfg, pending[0]['at']) + status_note() + memories_note() + room_note() +
               f"# 대화 (마지막이 방금 온 메시지)\n{history(store, cfg)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n" +
@@ -641,7 +725,7 @@ def make_nudge(store, cfg):
                        f"{u}은(는) 아직 아무 말이 없어. 네가 먼저 메신저로 연락해.\n") +
               ("- 마지막 메시지가 네 쪽이었어. 답이 없었던 걸 너답게 자연스럽게 의식해도 좋아.\n" if mine_last else '') +
               "- 지금 시각, 기억, 최근 대화를 보고 자연스러운 이유로 연락해 (안부, 하던 얘기 이어 가기, 보고 싶다는 말, 지금 뭐 하는지 등).\n\n"
-              f"# 기억\n{memory(store)}\n\n" + room_note() +
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + room_note() +
               f"# 최근 대화\n{history(store, cfg, n=20, days=2)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"
