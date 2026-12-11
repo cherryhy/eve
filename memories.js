@@ -256,6 +256,14 @@
   }
 
   window.Memories = {
+    // 채팅에서 이브가 제안한 추억을 앨범에 남김 → 새 앨범 id
+    addFromChat: async function (sg) {
+      await load();
+      var it = { id: uid('a'), title: sg.title, place: sg.place || '', date: sg.date || '', memo: sg.memo || '', img: '', eve: sg.eve || '', comments: [], from: 'eve' };
+      var ok = await save('이브가 제안한 추억', function (d) { if (!d.album.some(function (x) { return x.id === it.id; })) d.album.push(clone(it)); });
+      return ok ? it.id : null;
+    },
+    open: function (id) { cur = id; view = 'view'; render(); },
     mount: function (el) { if (root) return; root = el; bind(); render(); },
     show: function () { load(); if (view === 'home') render(); }
   };

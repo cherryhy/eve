@@ -330,6 +330,9 @@ def history(store, cfg, n=None, days=None):
             rx = f"  [{C(cfg, 'user_name')}의 반응: {r['ureact']}]"
         elif r['from'] == 'me' and r.get('react'):
             rx = f"  [네가 단 반응: {r['react']}]"
+        if r.get('sug'):
+            st = {'saved': '하영이 앨범에 남김', 'no': '하영이 괜찮다고 함'}.get(r.get('sugState'), '아직 대답 없음')
+            return t + f"(추억 앨범에 '{r['sug'].get('title')}'을(를) 남기자고 제안함 → {st})"
         if r.get('stk'):
             return t + f"(이모티콘: {STICKERS.get(r['stk'], ('', r['stk']))[1]})" + rx
         if r.get('img'):
@@ -561,6 +564,31 @@ def sticker_ok(store):
     return not any(r.get('stk') for r in [r for r in store['chat'] if r['from'] == 'ai'][-15:])
 
 
+MEM_LINE = re.compile(r'^\s*#\s*추억\s*[:：]\s*(.+?)\s*$', re.M)
+
+
+def suggest_ok(store):
+    """추억 제안은 하루에 한 번까지, 최근 AI 메시지 30개 안에 제안이 있었으면 쉼"""
+    ai = [r for r in store['chat'] if r['from'] == 'ai']
+    today = now().strftime('%Y-%m-%d')
+    return not any(r.get('sug') and (r['at'][:10] == today) for r in ai) and not any(r.get('sug') for r in ai[-30:])
+
+
+def take_suggest(text, ok):
+    """'#추억: 제목 / 장소 / 있었던 일 / 이브 한마디' 줄을 떼어 냄"""
+    m = None
+    for m in MEM_LINE.finditer(text):
+        pass
+    text = MEM_LINE.sub('', text).strip()
+    if not ok or not m:
+        return text, None
+    p = [x.strip().strip('"“”') for x in m.group(1).split('/')]
+    if not p[0]:
+        return text, None
+    p += [''] * 4
+    return text, {'title': clip(p[0], 40), 'place': clip(p[1], 30), 'memo': clip(p[2], 300), 'eve': clip(p[3], 200)}
+
+
 def take_sticker(text, ok):
     m = None
     for m in STK_LINE.finditer(text):
@@ -657,6 +685,11 @@ def make_chat(store, cfg):
     can_react = react_ok(store, cfg) and random.random() < 0.4      # 이번에 반응을 달지는 코드가 정함 (모델에 맡기면 거의 안 닮)
     print('이모지 반응: ' + ('이번에 달기' if can_react else ('꺼짐' if not C(cfg, 'react_on') else '이번엔 안 닮')))
     can_stk = sticker_ok(store)
+    can_sug = suggest_ok(store)
+    if can_sug:
+        prompt += fix_josa(f"\n- 이번 대화에 정말 기억할 만한 일(처음 해 본 일, 약속, 특별한 고백, 기념할 만한 순간, {u}이(가) 아주 기뻐하거나 힘들었던 일)이 있었을 때만, "
+                           "둘의 추억 앨범에 남기자고 제안할 수 있어. 그럴 때만 답장 맨 마지막 줄에 "
+                           "'#추억: 제목 / 장소(모르면 비움) / 그날 있었던 일 한 줄 / 앨범에 남길 네 한마디' 형식으로 써. 평범한 대화에는 절대 쓰지 마.")
     if can_stk:
         prompt += ("\n- 아주 가끔(대화 열 번에 한 번쯤), 정말 어울릴 때만 백호 이모티콘을 하나 보낼 수 있어. 그럴 때만 답장 맨 마지막 줄에 '#이모티콘: 이름'. 대부분은 보내지 마.\n  "
                    + ' / '.join(f'{k} = {v[1]}' for k, v in STICKERS.items() if k.startswith('tiger')))
@@ -671,11 +704,17 @@ def make_chat(store, cfg):
     if can_react:
         print('반응 단 것: ' + (str(list(react.values())[0]) if react else '없음 (모델이 안 씀)'))
     text, stk = take_sticker(text, can_stk)
+    text, sug = take_suggest(text, can_sug)
+    if sug:
+        print('추억 제안: ' + sug['title'])
     at = stamp()
     patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in limit_rare(store, cfg, bubbles(cfg, text))],
              'answered_upto': max(r['at'] for r in pending)}
     if stk:
         patch['chat'].append({'id': new_id('a'), 'from': 'ai', 'text': '', 'stk': stk, 'at': at, 'model': model})
+    if sug:
+        sug['date'] = at[:10]
+        patch['chat'].append({'id': new_id('a'), 'from': 'ai', 'text': '', 'sug': sug, 'at': at, 'model': model})
     if react:
         patch['react'] = react
     mem = make_memory(store, cfg, extra_chat=patch['chat'])

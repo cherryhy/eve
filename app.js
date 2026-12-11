@@ -281,6 +281,10 @@
     var photo = !me && PHOTO_RE.exec((m.text || '').trim());
     if (photo) parts.push('<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
     else if (m.stk && window.Stickers) parts.push('<div class="stk">' + Stickers.svg(m.stk) + '</div>');   // 이모티콘
+    else if (m.sug) parts.push('<div class="sug"><div class="sgh">📸 ' + esc(aiName()) + iga(aiName()) + ' 추억으로 남기재요</div><b>' + esc(m.sug.title) + '</b>' +   // 이브의 추억 제안
+      (m.sug.memo ? '<p>' + esc(m.sug.memo) + '</p>' : '') + (m.sug.eve ? '<p class="sge">“' + esc(m.sug.eve) + '”</p>' : '') +
+      (m.sugState === 'saved' ? '<div class="sgd">앨범에 남겼어요 <button class="mini" data-sug-open="' + esc(m.sugId || '') + '">보러 가기</button></div>' : m.sugState === 'no' ? '<div class="sgd">괜찮다고 했어요</div>' :
+        '<div class="sgb"><button data-sug="yes">앨범에 남기기</button><button data-sug="no" class="sub">괜찮아요</button></div>') + '</div>');
     else {
       if (m.img) parts.push('<img class="pic ' + (m.land ? 'land' : 'port') + '" data-img="' + esc(m.img) + '" alt="사진">');
       if (shown) parts.push('<div class="bub' + (m.img ? '' : ' top') + '">' + linkify(esc(shown)) + (first && !m.img ? '<i class="deco"></i>' : '') + '</div>');
@@ -377,6 +381,8 @@
     if (img && img.src) return showImage(img.src);
     if (e.target.closest('[data-retry]')) { chatFailed = false; renderChat(); return runChat(); }
     if (e.target.closest('[data-now]')) { return runChat(); }
+    var sgb = e.target.closest('[data-sug],[data-sug-open]');
+    if (sgb) { var sm = findMsg(sgb.closest('[data-mid]').dataset.mid); if (sm) sugAct(sm, sgb); return; }
     var rxb = e.target.closest('[data-rx]');
     if (rxb) { var mm = findMsg(rxb.closest('[data-mid]').dataset.mid); if (mm && mm.from === 'ai') openReact(mm.id); return; }
     var chip = e.target.closest('[data-ooc]');
@@ -394,7 +400,7 @@
   function findMsg(id) { return store.chat.filter(function (m) { return m.id === id; })[0]; }
   function openMsgMenu(id) {
     var m = findMsg(id); if (!m) return;
-    menu(m.stk ? '(이모티콘)' : m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
+    menu(m.sug ? '(추억 제안)' : m.stk ? '(이모티콘)' : m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
       { label: m.fav ? '♥ 하트 빼기' : '♡ 하트', fn: function () { toggleFav(id); } },
       { label: '수정', fn: function () { editMsg(id); } },
       { label: '복사', fn: function () { copyText(m.text || ''); } },
@@ -421,6 +427,17 @@
     if (v) m.ureact = v; else delete m.ureact; renderChat(true);
     try { await saveChat(function (d) { d.chat.forEach(function (x) { if (x.id === id) { if (v) x.ureact = v; else delete x.ureact; } }); }, '반응'); renderChat(true); }
     catch (er) { handleErr(er); }
+  }
+  async function sugAct(m, b) {       // 이브의 추억 제안: 남기기 · 괜찮아요 · 보러 가기
+    if (b.dataset.sugOpen) { goTab('tabMem'); var sw = document.querySelector('#tabMem .seg [data-sub="mem"]'); if (sw) sw.click(); if (window.Memories) Memories.open(b.dataset.sugOpen); return; }
+    if (m.sugState) return;
+    var yes = b.dataset.sug === 'yes', aid = '';
+    b.disabled = true;
+    try {
+      if (yes) { aid = window.Memories ? await Memories.addFromChat(Object.assign({}, m.sug)) : null; if (!aid) throw new Error('앨범에 못 남겼어요'); }
+      await saveChat(function (d) { d.chat.forEach(function (x) { if (x.id === m.id) { x.sugState = yes ? 'saved' : 'no'; if (aid) x.sugId = aid; } }); }, yes ? '추억 남김' : '추억 제안 넘김');
+      renderChat(); if (yes) toast('추억 앨범에 남겼어요 📸');
+    } catch (e) { b.disabled = false; handleErr(e); }
   }
   async function toggleFav(id) {
     var m = findMsg(id); if (!m) return;
