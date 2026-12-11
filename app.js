@@ -1003,7 +1003,7 @@
   }
   async function boot() {
     if (!Core.token() || !Core.keyText()) return startSetup();
-    try { await loadAll(); setTimeout(function () { if (window.QA) QA.preload(); }, 1500); }   // '추억' 탭 점(오늘 문답 안 했으면)
+    try { await loadAll(); setTimeout(function () { if (window.QA) QA.preload(); if (window.Pet) Pet.preload(); }, 1500); }   // 앱을 열면 이브 육아 일과도 채움   // '추억' 탭 점(오늘 문답 안 했으면)
     catch (e) {
       if (e.code === 'badkey') { Core.keyText(''); return setupKey('이 기기의 열쇠가 맞지 않아요. 다시 넣어 주세요.'); }
       if (e.status === 401) { Core.token(''); return setupToken('토큰이 틀렸거나 만료됐어요. 새 토큰을 넣어 주세요.'); }

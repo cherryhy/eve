@@ -21,7 +21,13 @@
   var ACTS = { pet: ['쓰다듬기', '쓰다듬었어요'], feed: ['밥 주기', '밥을 줬어요'], sleep: ['재우기', '재웠어요'] };
   var EGG = { pet: ['쓰다듬기', '알을 쓰다듬었어요'], feed: ['품어 주기', '알을 품어 줬어요'], sleep: ['자장가', '자장가를 불러 줬어요'] };
   function acts(stage) { return stage < 2 ? EGG : ACTS; }
-  var EVE_CARE = [['feed', 19], ['sleep', 22]];        // 이브가 대신하는 시간 (이 시간까지 하영이 안 했으면)
+  // 이브만의 육아 일과 (하영 돌봄과 따로 · 이브가 펜트하우스에 있는 시간) — 하나에 애정 +3
+  var EVE_CARE = [
+    { k: 'e_am', h: 7, egg: ['알 온도를 체크했어요 (정상 범위)', '출근 전에 알을 담요로 한 번 더 감쌌어요'], baby: ['아침밥을 챙겨 줬어요', '출근 전에 털을 정리해 줬어요', '아침 체온 체크를 했어요'] },
+    { k: 'e_pm', h: 19, egg: ['알 옆에서 저녁 요리를 했어요', '알을 무릎에 올려 두고 서류를 봤어요'], baby: ['같이 놀아 줬어요', '털을 빗겨 줬어요', '저녁 산책을 시켜 줬어요', '크림 파스타 소스를 조금 맛보게 해 줬어요'] },
+    { k: 'e_night', h: 22, egg: ['알에 냉기를 살짝 식혀 줬어요', '알을 소파 담요 위로 옮겨 줬어요'], baby: ['재워 줬어요', '잠들 때까지 옆에 있어 줬어요', '이불을 덮어 줬어요'] }
+  ];
+  var EVE_KEYS = EVE_CARE.map(function (x) { return x.k; }).concat(['e_wk']);
 
   var st = null, extra = { qa: 0, gifts: 0 }, loaded = false, loading = null, root = null, anim = '', saving = false;
 
@@ -68,13 +74,13 @@
   function today() { return ymd(new Date()); }
   function love() {
     var n = 0;
-    Object.keys(st.care).forEach(function (d) { var c = st.care[d]; ['pet', 'feed', 'sleep'].forEach(function (k) { if (c[k]) n += 3; }); });
+    Object.keys(st.care).forEach(function (d) { var c = st.care[d]; ['pet', 'feed', 'sleep'].concat(EVE_KEYS).forEach(function (k) { if (c[k]) n += 3; }); });
     return n + extra.qa * 5 + extra.gifts * 2;
   }
   function stageOf(l) { var s = 0; STAGES.forEach(function (x, i) { if (l >= x.min) s = i; }); return s; }
   function tone() {
     var ice = 0, pink = 0;
-    Object.keys(st.care).forEach(function (d) { var c = st.care[d]; ['pet', 'feed', 'sleep'].forEach(function (k) { if (c[k] === 'eve') ice++; else if (c[k]) pink++; }); });
+    Object.keys(st.care).forEach(function (d) { var c = st.care[d]; ['pet', 'feed', 'sleep'].concat(EVE_KEYS).forEach(function (k) { if (c[k] === 'eve') ice++; else if (c[k]) pink++; }); });
     return ice > pink * 1.2 ? 'ice' : pink > ice * 1.2 ? 'pink' : 'both';
   }
   function mood() {
@@ -89,25 +95,28 @@
   var MOOD = { egg: '따뜻하게 품어 주면 좋아해요', crack: '안에서 꼼지락거려요', sleep: '쌔근쌔근 자는 중', hungry: '배고파 보여요', sleepy: '졸려 보여요', happy: '기분 최고', ok: '얌전히 놀고 있어요' };
 
   // 이브가 대신 돌본 일 채우기 (지난 시간만 · 한 번 정해지면 그대로)
-  function eveCatchUp() {
+  function eveCatchUp() {             // 지난 시간의 이브 일과를 채움 (한 번 정해지면 그대로)
     var born = new Date(st.born), now = new Date(), added = [];
     for (var d = new Date(born.getFullYear(), born.getMonth(), born.getDate()); d <= now; d.setDate(d.getDate() + 1)) {
-      var day = ymd(d), c = st.care[day] = st.care[day] || {};
-      var plan = EVE_CARE.slice(); if (d.getDay() === 0 || d.getDay() === 6) plan.push(['pet', 10]);
-      plan.forEach(function (p) {
-        var t = at(day, p[1]);
-        if (c[p[0]] || t > now || t < born) return;
-        c[p[0]] = 'eve'; added.push({ at: t.toISOString(), who: 'eve', act: p[0], t: acts(stageOf(love()))[p[0]][1] });
+      var day = ymd(d), c = st.care[day] = st.care[day] || {}, seed = d.getDate() + d.getMonth() * 31;
+      var plan = EVE_CARE.slice();
+      if (d.getDay() === 0 || d.getDay() === 6) plan.push({ k: 'e_wk', h: 10, egg: ['주말 아침, 알을 햇볕 드는 창가로 옮겨 줬어요'], baby: ['주말 아침 베란다 텃밭에서 같이 놀아 줬어요', '주말이라 오래 안아 줬어요'] });
+      plan.forEach(function (p, i) {
+        var t = at(day, p.h);
+        if (c[p.k] || t > now || t < born) return;
+        var list = stageOf(love()) < 2 ? p.egg : p.baby;
+        c[p.k] = 'eve'; added.push({ at: t.toISOString(), who: 'eve', act: p.k, t: list[(seed + i) % list.length] });
       });
     }
     return added;
   }
   function summary() {
     var l = love(), s = stageOf(l), c = st.care[today()] || {};
-    var did = Object.keys(ACTS).map(function (k) { return c[k] ? acts(stageOf(love()))[k][0] + '(' + (c[k] === 'eve' ? '네가' : '하영이') + ')' : null; }).filter(Boolean);
+    var did = Object.keys(ACTS).map(function (k) { return c[k] ? acts(stageOf(love()))[k][0] + '(' + (c[k] === 'eve' ? '네가' : '하영이') + ')' : null; }).filter(Boolean)
+      .concat(st.log.filter(function (x) { return x.who === 'eve' && ymd(new Date(x.at)) === today(); }).map(function (x) { return '네가 ' + String(x.t).replace(/어요\.?$/, '음'); }));
     return (st.name ? '이름: ' + st.name + ' / ' : '이름: 아직 없음 / ') + '단계: ' + STAGES[s].n + ' / 지금: ' + MOOD[mood()] +
       ' / 오늘 돌봄: ' + (did.join(', ') || '아직 없음') + (s >= 3 ? ' / 요즘 ' + ({ ice: '너(이브)를', pink: '하영을', both: '둘을 반반' })[tone()] + ' 닮아 가는 중' : '') +
-      ' / 최근: ' + st.log.slice(-3).map(function (x) { return hm(x.at) + ' ' + (x.who === 'eve' ? '네가' : '하영이') + ' ' + String(x.t || ACTS[x.act][1]).replace(/어요$/, '음'); }).join(', ');
+      ' / 최근: ' + st.log.slice(-3).map(function (x) { return hm(x.at) + ' ' + (x.who === 'eve' ? '네가' : '하영이') + ' ' + String(x.t || (ACTS[x.act] || ['', ''])[1]).replace(/어요\.?$/, '음'); }).join(', ');
   }
 
   // ---------------------------------------------------------------- 그리기
@@ -129,9 +138,9 @@
       }).join('') + '</div>' +
       '<button class="btn sub" data-act="tell">이브한테 아기 얘기하기</button>' +
       '<div class="msec"><div class="mhead"><b>육아 기록</b></div>' + (st.log.length ? st.log.slice(-8).reverse().map(function (x) {
-        return '<div class="plog ' + x.who + '"><span>' + (x.who === 'eve' ? '이브' : '하영') + '</span>' + (x.who === 'eve' ? '이브가 ' : '') + esc(x.t || ACTS[x.act][1]) + '<i>' + hm(x.at) + '</i></div>';
+        return '<div class="plog ' + x.who + '"><span>' + (x.who === 'eve' ? '이브' : '하영') + '</span>' + (x.who === 'eve' ? '이브가 ' : '') + esc(x.t || (ACTS[x.act] || ['', ''])[1]) + '<i>' + hm(x.at) + '</i></div>';
       }).join('') : '<p class="rhint">아직 기록이 없어요</p>') + '</div>' +
-      '<p class="rhint">애정 쌓는 법: 돌봐 주기 +3 · 이브 돌봄 +3 · 오늘의 문답 +5 · 이브 선물 +2<br>이브는 펜트하우스에 있는 저녁 7시(밥), 밤 10시(재우기), 주말 아침에 하영이 아직 안 했으면 대신 돌봐요. 다 컸을 때 누굴 닮을지는 누가 더 많이 돌봤는지에 따라 달라져요.</p></div>';
+      '<p class="rhint">애정 쌓는 법: 돌봐 주기 +3 · 이브 돌봄 +3 · 오늘의 문답 +5 · 이브 선물 +2<br>이브는 하영과 따로, 매일 아침 7시 · 저녁 7시 · 밤 10시(주말엔 아침 10시도) 펜트하우스에서 아기를 돌봐요. 다 컸을 때 누굴 닮을지는 누가 더 많이 돌봤는지에 따라 달라져요.</p></div>';
     root.innerHTML = h;
   }
 
