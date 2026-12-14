@@ -1048,5 +1048,7 @@
   updateBusy(); setInterval(function () { if (!document.hidden) updateBusy(); }, 60000);
   autosize();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-  boot();
+  window.__booted = false;
+  boot().then(function () { window.__booted = true; var b = document.getElementById('bootMsg'); if (b) b.classList.add('hide'); },
+              function (e) { if (window.__bootFail) window.__bootFail('시작 오류: ' + (e && e.message || e)); });
 })();

@@ -12,9 +12,22 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=202612111933">
+<link rel="stylesheet" href="style.css?v=202612141200">
+<style>html,body{background:#0d1220}#bootMsg{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#0d1220;color:#bfe4ff;font:15px/1.5 -apple-system,system-ui,sans-serif;text-align:center}#bootMsg.hide{display:none}#bootMsg button{border:0;border-radius:14px;padding:10px 18px;background:#ffb3d1;color:#2a0f1d;font-weight:700;font-size:15px}#bootMsg pre{max-width:100%;white-space:pre-wrap;font-size:12px;color:#ff9fb3;margin:0}</style>
 </head>
 <body>
+<!-- 시작 화면: 앱이 다 뜨면 사라짐. 멈추거나 오류가 나면 이유를 보여 줌 -->
+<div id="bootMsg"><div>이브 불러오는 중…</div><pre id="bootErr"></pre><button id="bootRetry" style="display:none" onclick="location.reload()">다시 열기</button></div>
+<script>
+(function () {
+  var shown = false;
+  function show(t) { var e = document.getElementById('bootErr'), b = document.getElementById('bootRetry'); if (!e) return; e.textContent += (e.textContent ? '\n' : '') + t; b.style.display = ''; document.getElementById('bootMsg').classList.remove('hide'); }
+  window.__bootFail = show;
+  window.addEventListener('error', function (ev) { if (!window.__booted) show('오류: ' + (ev.message || ev.type) + (ev.filename ? ' (' + ev.filename.split('/').pop().split('?')[0] + ':' + ev.lineno + ')' : '')); }, true);
+  window.addEventListener('unhandledrejection', function (ev) { if (!window.__booted) show('오류: ' + ((ev.reason && ev.reason.message) || ev.reason)); });
+  setTimeout(function () { if (!window.__booted) show('오래 걸리고 있어요. 인터넷을 확인하고 다시 열어 주세요.'); }, 15000);
+})();
+</script>
 <div id="app">
 
   <!-- 채팅 -->
@@ -86,13 +99,13 @@
 <div id="viewer" class="overlay hide"><img alt=""></div>
 <div id="toast"></div>
 
-<script src="core.js?v=202612111933"></script>
-<script src="stickers.js?v=202612111933"></script>
-<script src="status.js?v=202612111933"></script>
-<script src="room.js?v=202612111933"></script>
-<script src="memories.js?v=202612111933"></script>
-<script src="qa.js?v=202612111933"></script>
-<script src="pet.js?v=202612111933"></script>
-<script src="app.js?v=202612111933"></script>
+<script src="core.js?v=202612141200"></script>
+<script src="stickers.js?v=202612141200"></script>
+<script src="status.js?v=202612141200"></script>
+<script src="room.js?v=202612141200"></script>
+<script src="memories.js?v=202612141200"></script>
+<script src="qa.js?v=202612141200"></script>
+<script src="pet.js?v=202612141200"></script>
+<script src="app.js?v=202612141200"></script>
 </body>
 </html>
