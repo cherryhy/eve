@@ -743,13 +743,27 @@
       '<div class="field"><label>GitHub 토큰 ' + (token ? '(들어 있음)' : '<span class="warn">(없음)</span>') + '</label><div class="two"><input type="password" id="tkIn" placeholder="새 토큰 붙여 넣기" style="flex:2"><button class="mini" id="tkSave">바꾸기</button></div></div>' +
       '<button class="btn sub" id="tkDel">토큰 지우기</button>' +
       '<div class="field" style="margin-top:16px"><label>열쇠 (VAULT_KEY)</label><div class="keybox masked" id="kBox">' + esc(key || '(없음)') + '</div><div class="hint">눌러서 보기. 잃어버리면 대화를 못 열어요.</div></div>' +
-      '<div class="two"><button class="btn sub" id="kCopy">열쇠 복사</button><button class="btn sub" id="kChange">열쇠 바꾸기</button></div></div>';
+      '<div class="two"><button class="btn sub" id="kCopy">열쇠 복사</button><button class="btn sub" id="kChange">열쇠 바꾸기</button></div>' +
+      '<div class="field" style="margin-top:16px"><label>시작 화면 (잠금화면처럼)</label><div class="splash" id="spPrev"></div><div class="hint">앱을 열 때 시계와 같이 나오는 배경이에요. 이 기기에만 저장돼요.</div>' +
+      '<div class="two"><label class="btn sub" for="spFile">사진 고르기</label><button class="btn sub" id="spReset">기본(녹트라 밤)</button></div><input type="file" id="spFile" accept="image/*" hidden></div></div>';
     $('#sBody').innerHTML = h;
     bindSettings();
     markDirty();
   }
   function bindSettings() {
     var body = $('#sBody');
+    // 시작 화면 사진 (이 기기 localStorage · 1080px JPEG 로 줄여서)
+    var spPaint = function () { var v = ''; try { v = localStorage.getItem('eve.splash') || ''; } catch (e) {} var el = $('#spPrev'); if (!el) return; el.style.backgroundImage = v ? 'url("' + v + '")' : ''; el.classList.toggle('def', !v); };
+    spPaint();
+    $('#spFile').addEventListener('change', async function (e) {
+      var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try {
+        var bmp = await createImageBitmap(f), k = Math.min(1, 1080 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        localStorage.setItem('eve.splash', c.toDataURL('image/jpeg', .82)); spPaint(); toast('시작 화면을 바꿨어요. 다음에 열 때부터 보여요');
+      } catch (er) { toast('이 사진은 쓸 수 없어요. 다른 사진으로 해 주세요', 2500); }
+    });
+    $('#spReset').addEventListener('click', function () { try { localStorage.removeItem('eve.splash'); } catch (e) {} spPaint(); toast('기본 시작 화면으로 돌렸어요'); });
     var paintS = function () {
       var el = $('#sAv'); var p = draft.ai_photo;
       el.textContent = (draft.ai_name || '?').slice(0, 1); el.style.backgroundImage = '';
@@ -1049,6 +1063,6 @@
   autosize();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   window.__booted = false;
-  boot().then(function () { window.__booted = true; var b = document.getElementById('bootMsg'); if (b) b.classList.add('hide'); },
+  boot().then(function () { window.__booted = true; if (window.__bootDone) window.__bootDone(); },
               function (e) { if (window.__bootFail) window.__bootFail('시작 오류: ' + (e && e.message || e)); });
 })();

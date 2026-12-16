@@ -529,3 +529,7 @@ a { color: #7fc4ff; }
 .name { font-size: 12.5px; margin: 0 0 4px 2px; opacity: .85; }
 .meta { font-size: 11px; }
 .line { gap: 4px; }
+
+/* ==== 설정: 시작 화면 미리보기 ==== */
+.splash { width: 96px; aspect-ratio: 9 / 19.5; border-radius: 14px; margin: 6px 0 8px; background: #0d1220 center / cover no-repeat; border: 1px solid var(--line); }
+.splash.def { background-image: linear-gradient(180deg, #2a3d6b, #141c33 60%, #0d1220); }
