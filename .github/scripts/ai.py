@@ -139,6 +139,7 @@ DEFAULTS = {
     'emoji_rare': '🧊🐯',          # 가끔만 쓸 이모지 (띄어쓰기로 여러 개)
     'emoji_window': 20,        # 최근 답장 N개 안에 썼으면 다음 답장에서 뺌
     'react_on': True,          # AI 가 가끔 내 메시지에 이모지 반응
+    'call_on': True,           # 선톡 대신 가끔 전화 (하루 한 번까지)
 }
 
 
@@ -330,6 +331,11 @@ def history(store, cfg, n=None, days=None):
             rx = f"  [{C(cfg, 'user_name')}의 반응: {r['ureact']}]"
         elif r['from'] == 'me' and r.get('react'):
             rx = f"  [네가 단 반응: {r['react']}]"
+        if r.get('call'):
+            c = r['call']
+            who_call = '네가 하영에게' if c.get('by') == 'eve' else '하영이 너에게'
+            said = ' / '.join(c.get('lines') or [])
+            return t + f"(전화: {who_call} 걺 → {call_state(r)}" + (f". 통화로 한 말: {clip(said, 200)}" if call_state(r) == '받음' else '') + ')'
         if r.get('sug'):
             st = {'saved': '하영이 앨범에 남김', 'no': '하영이 괜찮다고 함'}.get(r.get('sugState'), '아직 대답 없음')
             return t + f"(추억 앨범에 '{r['sug'].get('title')}'을(를) 남기자고 제안함 → {st})"
@@ -946,6 +952,10 @@ def make_nudge(store, cfg):
         print('오늘 선톡 수를 다 썼어요.')
         return None
     u = C(cfg, 'user_name')
+    if want_call(store, cfg, t, quiet_h):
+        p = make_call(store, cfg, t, quiet_h)
+        if p:
+            return p
     mine_last = store['chat'][-1]['from'] == 'ai'
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}와(과) 마지막으로 메시지를 주고받은 지 {int(quiet_h)}시간쯤 지났고, "
                        f"{u}은(는) 아직 아무 말이 없어. 네가 먼저 메신저로 연락해.\n") +
@@ -966,6 +976,84 @@ def make_nudge(store, cfg):
     rows = [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model, 'nudge': True} for b in limit_rare(store, cfg, bubbles(cfg, text))][:3]
     first = next((r['text'] for r in rows if not PHOTO.fullmatch(r['text'])), '사진을 보냈어요')
     return {'chat': rows, 'push': {'title': C(cfg, 'ai_name'), 'body': clip(first, 90), 'tag': 'nudge'}}
+
+
+# ---------------------------------------------------------------- 전화 (이브가 걸기 · 하영이 다시 걸기)
+#   메시지 하나로 남김: {'from': 'ai', 'text': '', 'call': {'by': 'eve'|'me', 'lines': [...], 'after': [...], 'vm': bool}, 'callState': ...}
+#   이브가 건 전화는 10분 안에 사이트에서 받으면 '받음', 지나면 '못 받음'(사이트가 시간으로 판단)
+RING_MIN = 10
+
+
+def call_state(r):
+    c = r.get('call') or {}
+    if r.get('callState'):
+        return {'answered': '받음', 'declined': '하영이 거절함'}.get(r['callState'], r['callState'])
+    if c.get('by') == 'eve':
+        try:
+            late = (now() - datetime.fromisoformat(r['at'])).total_seconds() / 60
+        except ValueError:
+            late = 99
+        return '울리는 중' if late < RING_MIN else '하영이 못 받음'
+    return '받음'
+
+
+def want_call(store, cfg, t, quiet_h):
+    if not C(cfg, 'call_on'):
+        return False
+    day = t.strftime('%Y-%m-%d')
+    if any(r.get('call') and r.get('call', {}).get('by') == 'eve' and r['at'][:10] == day for r in store['chat']):
+        return False                                # 하루 한 번
+    special = '★' in memories_note() or quiet_h >= 8 or t.hour >= 23 or t.hour < 1
+    return special or random.random() < 0.3
+
+
+def make_call(store, cfg, t, quiet_h):
+    u = C(cfg, 'user_name')
+    prompt = (fix_josa(f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. {u}와(과) {int(quiet_h)}시간쯤 연락이 없어서, 이번엔 메시지 대신 전화를 걸어.\n\n") +
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + qa_note(cfg) + pet_note() +
+              f"# 최근 대화\n{history(store, cfg, n=16, days=2)}\n\n"
+              "# 쓰는 법\n"
+              f"- '#통화:' 줄 아래에, {u}이(가) 전화를 받으면 할 말을 한 줄에 한 문장씩 3~5줄. 전화 말투, 짧게, 네 말투 그대로.\n"
+              f"- 그 아래 '#부재중:' 줄 아래에, {u}이(가) 못 받았을 때 메신저로 남길 짧은 말 1~2줄 (예: '받아.').\n"
+              "- 따옴표·이름표·지문 없이 본문만.")
+    try:
+        text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt,
+                             temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
+    except SystemExit as e:
+        print('[전화 건너뜀]', str(e).split('\n')[0])
+        return None
+    text = re.sub(r'\*[^*\n]+\*', '', text)
+    a = re.search(r'#\s*통화\s*[:：]?\s*\n([\s\S]*?)(?=#\s*부재중|$)', text)
+    b = re.search(r'#\s*부재중\s*[:：]?\s*\n?([\s\S]*)$', text)
+    clean = lambda s: [clip(x.strip().strip('"“”-· '), 160) for x in (s or '').split('\n') if x.strip().strip('"“”-· ')]
+    lines = clean(a.group(1) if a else text)[:6]
+    after = clean(b.group(1) if b else '')[:2] or ['받아.']
+    if not lines:
+        return None
+    print(f'전화 걸기: {len(lines)}줄')
+    row = {'id': new_id('a'), 'from': 'ai', 'text': '', 'at': stamp(), 'model': model, 'nudge': True,
+           'call': {'by': 'eve', 'lines': lines, 'after': after, 'vm': random.random() < 0.5}}
+    return {'chat': [row], 'push': {'title': C(cfg, 'ai_name'), 'body': '📞 전화가 왔어요', 'tag': 'call'}}
+
+
+def make_call_back(store, cfg):
+    u = C(cfg, 'user_name')
+    missed = [r for r in store['chat'] if r.get('call', {}).get('by') == 'eve'][-1:]
+    why = ''
+    if missed and call_state(missed[0]) != '받음':
+        why = f"\n(조금 전에 네가 건 전화를 {u}이(가) {call_state(missed[0]).replace('하영이 ', '')} 상태야. 그 전화에 대한 다시 걸기일 수 있어.)"
+    t = now()
+    prompt = (fix_josa(f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. {u}이(가) 너에게 전화를 걸었고, 네가 받았어.{why}\n\n") +
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + pet_note() +
+              f"# 최근 대화\n{history(store, cfg, n=16, days=2)}\n\n"
+              "# 쓰는 법\n- 전화를 받아서 하는 말을 한 줄에 한 문장씩 3~5줄. 전화 말투, 짧게, 네 말투 그대로. 따옴표·이름표·지문 없이.")
+    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt,
+                         temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
+    lines = [clip(x.strip().strip('"“”-· '), 160) for x in re.sub(r'\*[^*\n]+\*', '', text).split('\n') if x.strip().strip('"“”-· ')][:6]
+    if not lines:
+        return None
+    return {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': '', 'at': stamp(), 'model': model,
+                      'call': {'by': 'me', 'lines': lines}, 'callState': 'answered'}]}
 
 
 # ---------------------------------------------------------------- 폰 알림 (웹 푸시)
@@ -1060,7 +1148,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'wait', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'wait', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -1113,6 +1201,8 @@ def main():
         patch = make_nudge(store, cfg)
     elif a.mode == 'album':
         patch = make_album(store, cfg, a.target)
+    elif a.mode == 'call':
+        patch = make_call_back(store, cfg)
     elif a.mode == 'qa':
         patch = make_qa(store, cfg, a.target or now().strftime('%Y-%m-%d'))
     else:

@@ -12,7 +12,7 @@
     ai_name: '이브', user_name: '하영', timezone: 'Asia/Seoul', temperature: 0.95, max_bubbles: 4, one_sentence: false,
     max_chat_replies_per_day: 60, max_letter_replies: 5, memory_every: 40, memory_chars: 600, history: 30, history_days: 3,
     nudge_on: true, nudge_hours: 4, nudge_per_day: 2, push_replies: false,
-    reply_wait: 180, emoji_rare: '🧊🐯', emoji_window: 20, react_on: true
+    reply_wait: 180, emoji_rare: '🧊🐯', emoji_window: 20, react_on: true, call_on: true
   };
   var PUSHF = 'data/push.json';
   var PROMPT_DEF = {
@@ -281,6 +281,7 @@
     var photo = !me && PHOTO_RE.exec((m.text || '').trim());
     if (photo) parts.push('<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
     else if (m.stk && window.Stickers) parts.push('<div class="stk">' + Stickers.svg(m.stk) + '</div>');   // 이모티콘
+    else if (m.call && window.Call) parts.push(Call.card(m));   // 전화
     else if (m.sug) parts.push('<div class="sug"><div class="sgh">📸 ' + esc(aiName()) + iga(aiName()) + ' 추억으로 남기재요</div><b>' + esc(m.sug.title) + '</b>' +   // 이브의 추억 제안
       (m.sug.memo ? '<p>' + esc(m.sug.memo) + '</p>' : '') + (m.sug.eve ? '<p class="sge">“' + esc(m.sug.eve) + '”</p>' : '') +
       (m.sugState === 'saved' ? '<div class="sgd">앨범에 남겼어요 <button class="mini" data-sug-open="' + esc(m.sugId || '') + '">보러 가기</button></div>' : m.sugState === 'no' ? '<div class="sgd">괜찮다고 했어요</div>' :
@@ -361,6 +362,7 @@
     if (typing) h += '<div class="msg ai first typing"><div class="av"></div><div class="col"><div class="name">' + esc(aiName()) + '</div><div class="line"><div class="bub"><i></i><i></i><i></i></div></div></div></div>';
     if (!all.length && !typing) h = '<div class="empty">' + esc(aiName()) + '에게 첫 메시지를 보내 보세요</div>';
     list.innerHTML = h;
+    if (window.Call) Call.check(store.chat);           // 울리는 이브 전화 → 받는 화면
     $$('#list .av:not(.blank)').forEach(paintAvatar);
     loadImages(list);
     if (keepPos) list.scrollTop = prevTop + (list.scrollHeight - prevH);
@@ -381,6 +383,8 @@
     if (img && img.src) return showImage(img.src);
     if (e.target.closest('[data-retry]')) { chatFailed = false; renderChat(); return runChat(); }
     if (e.target.closest('[data-now]')) { return runChat(); }
+    var cb = e.target.closest('[data-call]');
+    if (cb) { var cm = findMsg(cb.closest('[data-mid]').dataset.mid); if (cm && window.Call) Call.act(cm, cb.dataset.call); return; }
     var sgb = e.target.closest('[data-sug],[data-sug-open]');
     if (sgb) { var sm = findMsg(sgb.closest('[data-mid]').dataset.mid); if (sm) sugAct(sm, sgb); return; }
     var rxb = e.target.closest('[data-rx]');
@@ -400,7 +404,7 @@
   function findMsg(id) { return store.chat.filter(function (m) { return m.id === id; })[0]; }
   function openMsgMenu(id) {
     var m = findMsg(id); if (!m) return;
-    menu(m.sug ? '(추억 제안)' : m.stk ? '(이모티콘)' : m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
+    menu(m.call ? '(전화)' : m.sug ? '(추억 제안)' : m.stk ? '(이모티콘)' : m.text || '(사진)', (m.from === 'ai' ? [{ label: m.ureact ? '😊 반응 바꾸기 (' + m.ureact + ')' : '😊 반응 달기', fn: function () { openReact(id); } }] : []).concat([
       { label: m.fav ? '♥ 하트 빼기' : '♡ 하트', fn: function () { toggleFav(id); } },
       { label: '수정', fn: function () { editMsg(id); } },
       { label: '복사', fn: function () { copyText(m.text || ''); } },
@@ -668,7 +672,7 @@
   var FIELDS = ['ai_name', 'user_name', 'timezone', 'ai_photo', 'prompt.character', 'prompt.user', 'prompt.examples', 'prompt.rules', 'prompt.chat', 'prompt.letter', 'prompt.reply', 'prompt.photo',
     'models.main', 'models.light', 'think.chat', 'think.letter', 'temperature', 'max_bubbles', 'one_sentence', 'max_chat_replies_per_day', 'max_letter_replies',
     'memory_every', 'memory_chars', 'history', 'history_days', 'nudge_on', 'nudge_hours', 'nudge_per_day', 'push_replies',
-    'reply_wait', 'emoji_rare', 'emoji_window', 'react_on'];
+    'reply_wait', 'emoji_rare', 'emoji_window', 'react_on', 'call_on'];
   function changed() { return FIELDS.filter(function (p) { return JSON.stringify(getPath(draft, p)) !== JSON.stringify(getPath(orig, p)); }); }
   function settingsDirty() { return !!(orig && draft && changed().length); }
   function markDirty() { $('#saveBar').classList.toggle('hide', !settingsDirty()); }
@@ -719,6 +723,7 @@
       '<div class="field"><div class="lab">창의성 (temperature)</div><div class="rng"><input type="range" min="0" max="2" step="0.05" data-p="temperature" value="' + esc(draft.temperature) + '"><b id="tVal">' + esc(draft.temperature) + '</b></div></div>' +
       '<div class="field"><div class="lab">말풍선 최대 개수</div><div class="rng"><input type="range" min="1" max="8" step="1" data-p="max_bubbles" value="' + esc(draft.max_bubbles) + '"><b id="bVal">' + esc(draft.max_bubbles) + '</b></div></div>' +
       txt('reply_wait', '답장 기다리는 시간 (초)', '마지막 메시지를 보내고 이만큼 더 안 보내면 답장해요. 여러 번 나눠 보내려면 늘리세요 (예: 180 = 3분). 기다리는 동안 앱을 닫으면 다음에 열 때 답장해요.', 'number') +
+      '<label class="toggle"><span>' + esc(aiName()) + iga(aiName()) + ' 가끔 전화 걸기 (선톡 대신, 하루 한 번까지)</span><input type="checkbox" class="sw" data-p="call_on"' + (draft.call_on ? ' checked' : '') + '></label>' +
       '<label class="toggle"><span>' + esc(aiName()) + iga(aiName()) + ' 가끔 내 메시지에 이모지 반응</span><input type="checkbox" class="sw" data-p="react_on"' + (draft.react_on ? ' checked' : '') + '></label>' +
       '<label class="toggle"><span>말풍선 하나에 한 문장씩 끊기</span><input type="checkbox" class="sw" data-p="one_sentence"' + (draft.one_sentence ? ' checked' : '') + '></label>' +
       '<div class="two">' + txt('max_chat_replies_per_day', '하루 답장 한도', '', 'number') + txt('max_letter_replies', '편지 답글 한도', '', 'number') + '</div>' +
@@ -1045,7 +1050,7 @@
   }
   // 방 꾸미기(room.js)에서 쓰는 것들
   window.EveApp = {
-    toast: toast, err: handleErr, ask: ask,
+    toast: toast, err: handleErr, ask: ask, saveChat: saveChat, render: function () { renderChat(true); }, store: function () { return store; }, name: aiName,
     ai: function (mode, inputs) { return requestAI(mode, inputs); }, busy: function (mode, key) { return busyWith(mode, key); },
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };

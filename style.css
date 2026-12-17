@@ -533,3 +533,29 @@ a { color: #7fc4ff; }
 /* ==== 설정: 시작 화면 미리보기 ==== */
 .splash { width: 96px; aspect-ratio: 9 / 19.5; border-radius: 14px; margin: 6px 0 8px; background: #0d1220 center / cover no-repeat; border: 1px solid var(--line); }
 .splash.def { background-image: linear-gradient(180deg, #2a3d6b, #141c33 60%, #0d1220); }
+
+/* ==== 전화 ==== */
+.callc { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 15px; background: #1a2338; border: 1px solid var(--line); color: var(--text); min-width: 210px; }
+.callc svg { flex: none; color: #9fd3ff; } .callc.miss svg { color: #ff8fa8; } .callc.ring { border-color: #7fe0c4; } .callc.ring svg { color: #7fe0c4; animation: cring 1s infinite; }
+.callc div { flex: 1; } .callc b { display: block; font-size: 14px; font-weight: 600; } .callc small { font-size: 11px; color: var(--sub); }
+.callc button { border: 0; border-radius: 12px; padding: 6px 10px; font-size: 12px; font-weight: 700; background: var(--me); color: var(--me-text); }
+.callc.ring button { background: #7fe0c4; color: #08302a; } .callc button.sub { background: var(--field); color: var(--text); font-weight: 400; }
+@keyframes cring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } }
+.vm { margin-top: 4px; font-size: 12px; color: #bfe4ff; background: #1a2338; border-radius: 12px; padding: 6px 10px; max-width: 260px; }
+.vm summary { cursor: pointer; } .vm p { margin: 6px 0 0; color: var(--text); font-size: 13px; line-height: 1.55; }
+.callafter { margin-top: 4px; display: inline-block; }
+#callScr { position: fixed; inset: 0; z-index: 9000; display: none; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top) + 60px) 24px calc(env(safe-area-inset-bottom) + 40px);
+  background: radial-gradient(120% 70% at 50% 0%, #2a3d6b, #0d1220 70%); color: #fff; text-align: center; }
+#callScr.on { display: flex; animation: gpop .3s ease-out; }
+.cs-sub { font-size: 13px; color: #bfe4ff; } .cs-av { width: 104px; height: 104px; border-radius: 38%; margin: 22px 0 14px; background: #2a3a5c center / cover; display: grid; place-items: center; font-size: 40px; color: #e6f3fc; box-shadow: 0 0 0 8px rgba(159, 211, 255, .08), 0 0 0 18px rgba(159, 211, 255, .04); }
+.cs-name { font-size: 26px; font-weight: 700; } .cs-st { font-size: 14px; color: #bfe4ff; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.cs-lines { flex: 1; width: 100%; max-width: 360px; overflow-y: auto; margin: 22px 0 12px; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end; }
+.cs-lines p { margin: 0; font-size: 18px; line-height: 1.5; word-break: keep-all; animation: gpop .35s ease-out; }
+.cs-lines p:not(:last-child) { opacity: .45; font-size: 15px; }
+.cs-btns { margin-top: auto; display: flex; gap: 40px; justify-content: center; align-items: center; }
+.cs-btns button { border: 0; border-radius: 50%; width: 70px; height: 70px; font-size: 13px; font-weight: 700; }
+.cs-no { background: #ff5a6e; color: #fff; } .cs-yes { background: #7fe0c4; color: #08302a; animation: cpulse 1.2s infinite; }
+.cs-spk { background: rgba(255, 255, 255, .12); color: #dbe9f7; font-size: 11px !important; } .cs-spk.on { background: #bfe4ff; color: #0f1a2b; }
+@keyframes cpulse { 50% { box-shadow: 0 0 0 12px rgba(127, 224, 196, 0); } 0% { box-shadow: 0 0 0 0 rgba(127, 224, 196, .5); } }
+.callw { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.callw .vm, .callw .callafter { align-self: flex-start; }
