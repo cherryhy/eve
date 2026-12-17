@@ -834,8 +834,57 @@ def pet_note():
     t = str(p.get('summary') or '').strip()
     if not t:
         return ''
+    if p.get('diary'):
+        t += f" / 아기가 쓴 최근 일기({p['diary'][-1].get('date', '')[5:]}): {clip(p['diary'][-1].get('text'), 120)}"
     return ("# 우리 아기 (너와 하영이 같이 키우는, 둘을 닮은 🦊🐯 아기 · 하영의 '방' 탭)\n" + clip(t, 400) +
             "\n- 너도 같이 키우는 부모야. 가끔(매번은 말고) 짧게 육아 보고를 하거나 아기 얘기를 꺼내도 돼. 기록에 없는 일은 지어내지 마.\n\n")
+
+
+# ---------------------------------------------------------------- 아기의 하루 일기 (매일 밤 9시 뒤, 선톡 예약 실행 때 한 번)
+def make_pet_diary(cfg):
+    try:
+        p = load('data/pet.json', None) or {}
+    except Exception:
+        return None
+    t = now()
+    day = t.strftime('%Y-%m-%d')
+    if t.hour < 21 or not p.get('born') or p.get('stage') in (None, '알', '금 간 알'):
+        return None
+    if any(d.get('date') == day for d in p.get('diary') or []):
+        return None
+    def local(iso):
+        try:
+            return datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone(TZ)
+        except ValueError:
+            return None
+    who = {'eve': '아빠(이브)', 'me': '엄마(하영)'}
+    done = [f"{local(x['at']).strftime('%H:%M')} {who.get(x.get('who'), '')}: {x.get('t') or x.get('act')}" for x in p.get('log') or []
+            if local(x.get('at', '')) and local(x['at']).strftime('%Y-%m-%d') == day]
+    walks = [f"{w.get('pn') or w.get('place')}에 산책 — {w.get('text')}" + (f" (주워 온 것: {w['fn']})" if w.get('fn') else '')
+             for w in p.get('walks') or [] if local(w.get('at', '')) and local(w['at']).strftime('%Y-%m-%d') == day]
+    name = p.get('name') or '아기'
+    prompt = (f"너는 '{name}'. 이브(차이온)와 하영(아이리스)이 펜트하우스에서 같이 키우는, 둘을 닮은 🦊🐯 아기야 (지금 {p.get('stage', '아기')}). "
+              "이브를 '아빠', 하영을 '엄마'라고 불러.\n\n"
+              f"# 오늘 있었던 일\n" + ('\n'.join(done + walks) or '(기록이 별로 없음 — 집에서 뒹굴며 엄마 아빠를 기다린 하루)') + "\n\n"
+              "# 쓰는 법\n- 오늘 하루를 아기 말투 일기로 2~4문장. 쉬운 말, 귀엽고 솔직하게. 기록에 있는 일만 쓰고 지어내지 마.\n- 날짜·제목·따옴표 없이 본문만.")
+    try:
+        text, model = gemini(models(cfg, 'light'), '너는 귀엽고 솔직한 아기 동물이야. 한국어로만 써.', prompt, temperature=0.9, think_level='low')
+    except SystemExit as e:
+        print('[아기 일기 건너뜀]', str(e).split('\n')[0])
+        return None
+    text = clip(re.sub(r'\*[^*\n]+\*', '', text).strip().strip('"“”'), 400)
+    if not text:
+        return None
+    print('아기 일기 씀')
+    return {'date': day, 'text': text, 'model': model}
+
+
+def apply_pet_diary(p, d):
+    p = p or {}
+    if not any(x.get('date') == d['date'] for x in p.setdefault('diary', [])):
+        p['diary'].append(d)
+        p['diary'] = p['diary'][-60:]
+    return p
 
 
 # ---------------------------------------------------------------- 오늘의 문답: 하영이 답하면 이브도 답 + 한마디
@@ -1174,11 +1223,15 @@ def main():
             m = load(MEMS, None)
             if m:
                 write(MEMS, apply_album(m, patch['album']))
+        if patch.get('petdiary'):
+            pj = load('data/pet.json', None)
+            if pj:
+                write('data/pet.json', apply_pet_diary(pj, patch['petdiary']))
         if patch.get('qa'):
             q = load(QAF, None)
             if q:
                 write(QAF, apply_qa(q, patch['qa']))
-        if any(k not in ('album', 'qa', 'push') for k in patch):
+        if any(k not in ('album', 'qa', 'push', 'petdiary') for k in patch):
             write(STORE, apply(load_store(), patch))
         print('저장했어요.')
         return
@@ -1199,6 +1252,9 @@ def main():
         patch = make_reply(store, cfg, a.date or letter_day())
     elif a.mode == 'nudge':
         patch = make_nudge(store, cfg)
+        diary = make_pet_diary(cfg)              # 밤 9시 뒤 하루 한 번: 아기 일기
+        if diary:
+            patch = dict(patch or {}, petdiary=diary)
     elif a.mode == 'album':
         patch = make_album(store, cfg, a.target)
     elif a.mode == 'call':

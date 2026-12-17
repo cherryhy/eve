@@ -279,7 +279,8 @@
     var first = !group(prev, m), last = !group(m, next);
     var inner = '', parts = [];
     var photo = !me && PHOTO_RE.exec((m.text || '').trim());
-    if (photo) parts.push('<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
+    if (photo) parts.push(window.Scenes ? '<div class="photo pol">' + Scenes.svg(Scenes.pick(photo[1])) + '<span>' + esc(photo[1]) + '</span></div>'   // 이브가 보낸 '사진' → 폴라로이드
+      : '<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
     else if (m.stk && window.Stickers) parts.push('<div class="stk">' + Stickers.svg(m.stk) + '</div>');   // 이모티콘
     else if (m.call && window.Call) parts.push(Call.card(m));   // 전화
     else if (m.sug) parts.push('<div class="sug"><div class="sgh">📸 ' + esc(aiName()) + iga(aiName()) + ' 추억으로 남기재요</div><b>' + esc(m.sug.title) + '</b>' +   // 이브의 추억 제안

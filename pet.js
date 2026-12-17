@@ -75,7 +75,7 @@
   function love() {
     var n = 0;
     Object.keys(st.care).forEach(function (d) { var c = st.care[d]; ['pet', 'feed', 'sleep'].concat(EVE_KEYS).forEach(function (k) { if (c[k]) n += 3; }); });
-    return n + extra.qa * 5 + extra.gifts * 2;
+    return n + extra.qa * 5 + extra.gifts * 2 + (st.walks || []).length * 4;
   }
   function stageOf(l) { var s = 0; STAGES.forEach(function (x, i) { if (l >= x.min) s = i; }); return s; }
   function tone() {
@@ -116,8 +116,50 @@
       .concat(st.log.filter(function (x) { return x.who === 'eve' && ymd(new Date(x.at)) === today(); }).map(function (x) { return '네가 ' + String(x.t).replace(/어요\.?$/, '음'); }));
     return (st.name ? '이름: ' + st.name + ' / ' : '이름: 아직 없음 / ') + '단계: ' + STAGES[s].n + ' / 지금: ' + MOOD[mood()] +
       ' / 오늘 돌봄: ' + (did.join(', ') || '아직 없음') + (s >= 3 ? ' / 요즘 ' + ({ ice: '너(이브)를', pink: '하영을', both: '둘을 반반' })[tone()] + ' 닮아 가는 중' : '') +
+      (st.walk ? ' / 지금 ' + place(st.walk.place).n + '에 산책 가 있음' : '') + (st.walks.length ? ' / 마지막 산책: ' + place(st.walks[st.walks.length - 1].place).n + ' (' + st.walks[st.walks.length - 1].text + ')' : '') +
       ' / 최근: ' + st.log.slice(-3).map(function (x) { return hm(x.at) + ' ' + (x.who === 'eve' ? '네가' : '하영이') + ' ' + String(x.t || (ACTS[x.act] || ['', ''])[1]).replace(/어요\.?$/, '음'); }).join(', ');
   }
+
+  // ---------------------------------------------------------------- 산책 · 놀이 (다녀오면 엽서 + 주운 것 → 방 꾸미기 '산책')
+  var PLACES = [
+    { k: 'garden', n: '베란다 텃밭', h: 1, items: ['clover', 'pebble'], t: ['토마토가 빨개졌다. 아빠한테 제일 먼저 보여 줘야지.', '흙 냄새가 좋다. 발바닥이 까매졌다.', '달이 텃밭을 내려다보고 있었다. 나도 달을 봤다.'] },
+    { k: 'alley', n: '구시가지 골목', h: 2, items: ['plane', 'badge'], t: ['골목 끝 빵집 아저씨가 손을 흔들어 줬다.', '등불이 분홍색이었다. 엄마 머리 색이랑 똑같다.', '길고양이랑 눈싸움을 했다. 내가 이겼다.'] },
+    { k: 'harbor', n: '항만 공원', h: 3, items: ['shell', 'seaglass'], t: ['배가 뿌우 하고 울었다. 꼬리가 펑 부풀었다.', '바닷바람이 차가웠다. 아빠 손 같았다.', '반짝이는 걸 주웠다. 엄마 줄 거다.'] },
+    { k: 'rooftop', n: '세라픽스 옥상', h: 2, items: ['badge', 'plane'], t: ['아빠 회사 꼭대기. 바람이 엄청 셌다.', '파란 불빛 안테나 아래에서 도시를 봤다.', '여기서 보면 우리 집도 보일까. 찾았다, 32층!'] },
+    { k: 'river', n: '강변 산책로', h: 2, items: ['pebble', 'leaf'], t: ['다리 불빛이 물에 비쳐서 두 개가 됐다.', '물수제비 하나 성공. 아니, 반 개.', '강바람에 귀가 뒤집어졌다. 엄마가 봤으면 웃었을 거다.'] },
+    { k: 'park', n: '눈 덮인 공원', h: 3, items: ['pinecone', 'leaf'], t: ['눈을 밟으니까 뽀득 소리가 났다.', '눈사람 옆에 나도 앉아 봤다. 내가 더 귀엽다.', '가로등 아래 눈이 반짝반짝했다. 아빠 능력 같았다.'] }
+  ];
+  var WALKS_PER_DAY = 2, reveal = null, openCard = null, walkT = null;
+  function place(k) { return PLACES.filter(function (p) { return p.k === k; })[0] || PLACES[0]; }
+  function walksToday() { return st.walks.filter(function (w) { return ymd(new Date(w.at)) === today(); }).length + (st.walk && ymd(new Date(st.walk.at)) === today() ? 1 : 0); }
+  function petArt(mood) { var s = stageOf(love()); return art(s, s === 4 ? (st.form || tone()) : '', mood || 'happy'); }
+  function postcard(w, big) {
+    var p = place(w.place), it = w.found && window.Room && Room.item(w.found);
+    return '<div class="pcard' + (big ? ' big' : '') + '"><div class="pimg">' + (window.Scenes ? Scenes.svg(p.k) : '') + '<div class="ppet">' + petArt('happy') + '</div><span class="pstamp">녹트라 · ' + esc(p.n) + '</span></div>' +
+      (big ? '<p class="ptext">' + esc(w.text) + '</p><div class="pfrom">— ' + esc(st.name || '우리 아기') + ', ' + esc(hm(w.back)) + '</div>' +
+        (it ? '<div class="pfound"><svg viewBox="' + it.vb + '">' + it.s + '</svg><span>주워 온 것: <b>' + esc(it.n) + '</b><br>방 탭 › 산책에서 놓을 수 있어요</span></div>' : '') +
+        '<div class="pbtns"><button class="mini" data-act="toAlbum" data-w="' + esc(w.id) + '"' + (w.album ? ' disabled' : '') + '>' + (w.album ? '앨범에 넣었어요' : '추억 앨범에 넣기') + '</button><button class="mini" data-act="closeCard">닫기</button></div>' : '') + '</div>';
+  }
+  async function walkBack() {                  // 돌아올 시간이 지났으면 엽서 + 주운 것
+    if (!st || !st.walk || Date.now() < Date.parse(st.walk.back)) return false;
+    var w = st.walk, p = place(w.place), seed = Date.parse(w.at) % 997;
+    var found = null;
+    if (window.Room && Room.found) {
+      var left = p.items.filter(function (k) { var rs = Room.item(k); return rs; });
+      found = left[seed % left.length];
+      try { await Room.found(found); } catch (e) {}
+    }
+    var card = { id: 'w' + Date.parse(w.at).toString(36), place: w.place, pn: p.n, at: w.at, back: w.back, text: p.t[seed % p.t.length], found: found, fn: found && window.Room && Room.item(found) ? Room.item(found).n : '' };
+    await save(function (d) { if (d.walk && d.walk.at === w.at) { d.walk = null; if (!d.walks.some(function (x) { return x.id === card.id; })) d.walks.push(card); } }, '아기 산책 다녀옴');
+    reveal = card.id; openCard = card.id;
+    return true;
+  }
+  function walkTick() {
+    clearTimeout(walkT);
+    if (!st || !st.walk) return;
+    walkT = setTimeout(async function () { if (await walkBack()) render(); else { render(); walkTick(); } }, Math.min(60000, Math.max(1000, Date.parse(st.walk.back) - Date.now())));
+  }
+  function left(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60 ? m % 60 + '분' : '') : m + '분'; }
 
   // ---------------------------------------------------------------- 그리기
   function render() {
@@ -137,6 +179,7 @@
         return '<button data-care="' + k + '"' + (done ? ' disabled' : '') + '>' + acts(s)[k][0] + (done ? '<small>' + (done === 'eve' ? '이브가 했어요' : '했어요 ✓') + '</small>' : '') + '</button>';
       }).join('') + '</div>' +
       '<button class="btn sub" data-act="tell">이브한테 아기 얘기하기</button>' +
+      (s >= 2 ? walkHTML() + diaryHTML() : '<p class="rhint">알이 깨어나면 산책도 가고, 밤마다 아기가 하루 일기를 써요.</p>') +
       '<div class="msec"><div class="mhead"><b>육아 기록</b></div>' + (st.log.length ? st.log.slice(-8).reverse().map(function (x) {
         return '<div class="plog ' + x.who + '"><span>' + (x.who === 'eve' ? '이브' : '하영') + '</span>' + (x.who === 'eve' ? '이브가 ' : '') + esc(x.t || (ACTS[x.act] || ['', ''])[1]) + '<i>' + hm(x.at) + '</i></div>';
       }).join('') : '<p class="rhint">아직 기록이 없어요</p>') + '</div>' +
@@ -145,7 +188,26 @@
   }
 
   // ---------------------------------------------------------------- 저장 · 불러오기
-  function norm(d) { d = d || {}; d.care = d.care || {}; d.log = d.log || []; return d; }
+  function walkHTML() {
+    var h = '<div class="msec"><div class="mhead"><b>산책 · 놀이</b><span class="rhint">오늘 ' + walksToday() + '/' + WALKS_PER_DAY + '</span></div>';
+    var open = openCard && st.walks.filter(function (w) { return w.id === openCard; })[0];
+    if (open) h += (reveal === open.id ? '<div class="pback">돌아왔어요! 엽서를 가져왔어요</div>' : '') + postcard(open, true);
+    if (st.walk) {
+      var p = place(st.walk.place), tot = Date.parse(st.walk.back) - Date.parse(st.walk.at), done = Date.now() - Date.parse(st.walk.at);
+      h += '<div class="pwalk"><div class="pwimg">' + (window.Scenes ? Scenes.svg(p.k) : '') + '</div><div><b>' + esc(p.n) + '에 놀러 갔어요</b><span>돌아오기까지 ' + left(Date.parse(st.walk.back) - Date.now()) + '</span><div class="pbar"><i style="width:' + Math.min(100, Math.round(done / tot * 100)) + '%"></i></div></div></div>';
+    } else if (walksToday() >= WALKS_PER_DAY) h += '<p class="rhint">오늘은 많이 놀았어요. 내일 또 나가요.</p>';
+    else h += '<div class="pplaces">' + PLACES.map(function (p) { return '<button data-walk="' + p.k + '"><div>' + (window.Scenes ? Scenes.svg(p.k) : '') + '</div><b>' + esc(p.n) + '</b><span>' + p.h + '시간</span></button>'; }).join('') + '</div>';
+    var past = st.walks.slice(-12).reverse();
+    if (past.length) h += '<div class="mhead" style="margin-top:12px"><b>엽서함</b><span class="rhint">' + st.walks.length + '장</span></div><div class="pcards">' + past.map(function (w) { return '<button data-card="' + esc(w.id) + '">' + postcard(w, false) + '<span>' + esc(place(w.place).n) + '</span></button>'; }).join('') + '</div>';
+    return h + '</div>';
+  }
+  function diaryHTML() {
+    var ds = st.diary.slice(-7).reverse();
+    return '<div class="msec"><div class="mhead"><b>' + esc(st.name || '아기') + '의 하루 일기</b></div>' +
+      (ds.length ? ds.map(function (d) { var p = d.date.split('-'); return '<div class="pdiary"><span>' + Number(p[1]) + '월 ' + Number(p[2]) + '일</span><p>' + esc(d.text) + '</p></div>'; }).join('')
+        : '<p class="rhint">매일 밤 9시가 지나면 아기가 그날 있었던 일로 일기를 써요.</p>') + '</div>';
+  }
+  function norm(d) { d = d || {}; d.care = d.care || {}; d.log = d.log || []; d.walks = d.walks || []; d.diary = d.diary || []; return d; }
   async function save(fn, msg) {
     fn(st); saving = true;
     try {
@@ -180,7 +242,9 @@
           if (form && !d.form) d.form = form;
         }, first ? '알이 생겼어요' : '이브 돌봄');
       }
-      loaded = true; render();
+      loaded = true;
+      try { await walkBack(); } catch (e) {}
+      render(); walkTick();
       if (window.Room && Room.refreshPet) Room.refreshPet();
     })();
     var p = loading; p.then(function () { loading = null; });
@@ -206,6 +270,21 @@
     root.addEventListener('click', async function (e) {
       var b = e.target.closest('button'); if (!b || saving) return;
       if (b.dataset.care) return care(b.dataset.care);
+      if (b.dataset.walk) {
+        if (st.walk || walksToday() >= WALKS_PER_DAY) return;
+        var pl = place(b.dataset.walk), t0 = new Date(), wk = { place: pl.k, at: t0.toISOString(), back: new Date(t0.getTime() + pl.h * 3600000).toISOString() };
+        openCard = null; await save(function (d) { if (!d.walk) d.walk = wk; }, '아기 산책 나감'); render(); walkTick();
+        if (window.EveApp) EveApp.toast(pl.n + '에 놀러 갔어요. ' + pl.h + '시간 뒤에 돌아와요', 2200);
+        return;
+      }
+      if (b.dataset.card) { openCard = openCard === b.dataset.card ? null : b.dataset.card; reveal = null; render(); return; }
+      if (b.dataset.act === 'closeCard') { openCard = null; reveal = null; render(); return; }
+      if (b.dataset.act === 'toAlbum' && window.Memories) {
+        var w = st.walks.filter(function (x) { return x.id === b.dataset.w; })[0]; if (!w || w.album) return;
+        var aid = await Memories.addFromChat({ title: (st.name || '아기') + '의 산책', place: place(w.place).n, date: ymd(new Date(w.at)), memo: w.text + (w.fn ? ' (주워 온 것: ' + w.fn + ')' : ''), eve: '' });
+        if (aid) { await save(function (d) { d.walks.forEach(function (x) { if (x.id === w.id) x.album = aid; }); }, '엽서 앨범에'); render(); if (window.EveApp) EveApp.toast('추억 앨범에 넣었어요 📸'); }
+        return;
+      }
       if (b.dataset.act === 'name') {
         var v = window.EveApp ? await EveApp.ask({ title: '아기 이름', text: '둘이 같이 부를 이름이에요', input: st.name || '', ok: '정하기' }) : null;
         if (v && v.trim()) { var nm = v.trim().slice(0, 12); await save(function (d) { d.name = nm; }, '아기 이름'); render(); if (window.Room && Room.refreshPet) Room.refreshPet(); }

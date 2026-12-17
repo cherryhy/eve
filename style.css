@@ -559,3 +559,32 @@ a { color: #7fc4ff; }
 @keyframes cpulse { 50% { box-shadow: 0 0 0 12px rgba(127, 224, 196, 0); } 0% { box-shadow: 0 0 0 0 rgba(127, 224, 196, .5); } }
 .callw { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
 .callw .vm, .callw .callafter { align-self: flex-start; }
+
+/* ==== 이브가 보낸 '사진' → 폴라로이드 ==== */
+.photo.pol { display: block; width: 210px; aspect-ratio: auto; padding: 8px 8px 10px; background: #f4f8fc !important; color: #2b3550 !important; border-radius: 6px; transform: rotate(-1.5deg); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); text-align: left; }
+.photo.pol svg { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 3px; }
+.photo.pol span { display: block; margin-top: 7px; font-size: 13px; line-height: 1.45; word-break: keep-all; }
+
+/* ==== 아기 산책 · 엽서 · 일기 ==== */
+.pplaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pplaces button { border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 0 0 8px; overflow: hidden; text-align: left; color: var(--text); }
+.pplaces button div svg { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.pplaces b { display: block; font-size: 13px; margin: 6px 10px 0; } .pplaces span { font-size: 11px; color: var(--sub); margin: 0 10px; }
+.pwalk { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 10px; }
+.pwimg { width: 92px; flex: none; border-radius: 10px; overflow: hidden; } .pwimg svg { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.pwalk > div:last-child { flex: 1; } .pwalk b { display: block; font-size: 14px; } .pwalk span { display: block; font-size: 12px; color: var(--sub); margin: 2px 0 8px; }
+.pback { text-align: center; font-weight: 700; color: var(--me); margin: 4px 0 8px; animation: gpop .4s ease-out; }
+.pcard { background: #f4f8fc; color: #2b3550; border-radius: 8px; padding: 8px; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.pcard.big { margin-bottom: 12px; animation: gpop .4s ease-out; }
+.pimg { position: relative; border-radius: 4px; overflow: hidden; } .pimg svg { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.ppet { position: absolute; right: 6%; bottom: 2%; width: 30%; } .ppet svg { width: 100%; height: auto; animation: none; }
+.pstamp { position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(13, 18, 32, .55); border-radius: 8px; padding: 2px 7px; }
+.ptext { margin: 10px 4px 4px; font-size: 15px; line-height: 1.55; word-break: keep-all; } .pfrom { font-size: 12px; color: #6b7d96; margin: 0 4px 8px; text-align: right; }
+.pfound { display: flex; gap: 10px; align-items: center; background: #e6eef6; border-radius: 10px; padding: 8px; margin: 4px; font-size: 12px; } .pfound svg { width: 44px; height: 44px; flex: none; }
+.pbtns { display: flex; gap: 6px; justify-content: flex-end; margin: 8px 4px 2px; } .pbtns .mini { background: #2b3550; color: #fff; border: 0; }
+.pcards { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.pcards button { flex: none; width: 118px; border: 0; background: none; padding: 0; color: var(--sub); font-size: 11px; text-align: center; }
+.pcards .pcard { padding: 5px; transform: rotate(-2deg); margin-bottom: 4px; } .pcards button:nth-child(even) .pcard { transform: rotate(2deg); }
+.pcards .pstamp { display: none; }
+.pdiary { background: #fff6ec; color: #4a3a30; border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; background-image: repeating-linear-gradient(transparent 0 23px, #f0e2cf 23px 24px); }
+.pdiary span { font-size: 11px; color: #a07a5c; font-weight: 700; } .pdiary p { margin: 2px 0 0; font-size: 14px; line-height: 24px; word-break: keep-all; }
