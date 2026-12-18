@@ -129,7 +129,7 @@
     { k: 'river', n: '강변 산책로', h: 2, items: ['pebble', 'leaf'], t: ['다리 불빛이 물에 비쳐서 두 개가 됐다.', '물수제비 하나 성공. 아니, 반 개.', '강바람에 귀가 뒤집어졌다. 엄마가 봤으면 웃었을 거다.'] },
     { k: 'park', n: '눈 덮인 공원', h: 3, items: ['pinecone', 'leaf'], t: ['눈을 밟으니까 뽀득 소리가 났다.', '눈사람 옆에 나도 앉아 봤다. 내가 더 귀엽다.', '가로등 아래 눈이 반짝반짝했다. 아빠 능력 같았다.'] }
   ];
-  var WALKS_PER_DAY = 2, reveal = null, openCard = null, walkT = null;
+  var WALKS_PER_DAY = 2, toAlbumBusy = false, reveal = null, openCard = null, walkT = null;
   function place(k) { return PLACES.filter(function (p) { return p.k === k; })[0] || PLACES[0]; }
   function walksToday() { return st.walks.filter(function (w) { return ymd(new Date(w.at)) === today(); }).length + (st.walk && ymd(new Date(st.walk.at)) === today() ? 1 : 0); }
   function petArt(mood) { var s = stageOf(love()); return art(s, s === 4 ? (st.form || tone()) : '', mood || 'happy'); }
@@ -280,9 +280,11 @@
       if (b.dataset.card) { openCard = openCard === b.dataset.card ? null : b.dataset.card; reveal = null; render(); return; }
       if (b.dataset.act === 'closeCard') { openCard = null; reveal = null; render(); return; }
       if (b.dataset.act === 'toAlbum' && window.Memories) {
-        var w = st.walks.filter(function (x) { return x.id === b.dataset.w; })[0]; if (!w || w.album) return;
+        var w = st.walks.filter(function (x) { return x.id === b.dataset.w; })[0]; if (!w || w.album || toAlbumBusy) return;
+        toAlbumBusy = true; b.disabled = true; b.textContent = '넣는 중…';
         var aid = await Memories.addFromChat({ title: (st.name || '아기') + '의 산책', place: place(w.place).n, date: ymd(new Date(w.at)), memo: w.text + (w.fn ? ' (주워 온 것: ' + w.fn + ')' : ''), eve: '' });
-        if (aid) { await save(function (d) { d.walks.forEach(function (x) { if (x.id === w.id) x.album = aid; }); }, '엽서 앨범에'); render(); if (window.EveApp) EveApp.toast('추억 앨범에 넣었어요 📸'); }
+        if (aid) { w.album = aid; await save(function (d) { d.walks.forEach(function (x) { if (x.id === w.id) x.album = aid; }); }, '엽서 앨범에'); if (window.EveApp) EveApp.toast('추억 앨범에 넣었어요 📸'); }
+        toAlbumBusy = false; render();
         return;
       }
       if (b.dataset.act === 'name') {

@@ -45,7 +45,7 @@
   }
   function pic(a) { return a.img ? '<img data-img="' + esc(a.img) + '" alt="">' : scene(a); }
 
-  var st = null, loaded = false, loading = null, root = null, view = 'home', cur = null, editing = null, photo = null, busy = false;
+  var st = null, loaded = false, loading = null, root = null, view = 'home', cur = null, editing = null, photo = null, busy = false, pick = false;
   var asking = {};   // 이브가 쓰는 중인 앨범 id
 
   // ---------------------------------------------------------------- 다가오는 날
@@ -84,10 +84,11 @@
         return '<div class="evt' + (u.d === 0 ? ' today' : '') + '"><span class="en">' + esc(u.name) + (u.yearly ? ' <i>매년</i>' : '') + '</span><span class="ed">' + esc(nice(u.date)) + '</span>' +
           '<b class="ec">' + (u.d === 0 ? '오늘' : 'D-' + u.d) + '</b>' + (u.id ? '<button class="ex" data-del-ev="' + esc(u.id) + '" aria-label="지우기">✕</button>' : '') + '</div>';
       }).join('') : '<p class="rhint">아직 없어요</p>') + '</div>';
-    h += '<div class="msec"><div class="mhead"><b>추억 앨범</b><button class="mini" data-act="add">＋ 추억 남기기</button></div><div class="album">' +
+    h += '<div class="msec"><div class="mhead"><b>추억 앨범</b><span class="mbtns"><button class="mini" data-act="pick">' + (pick ? '완료' : '정리') + '</button><button class="mini" data-act="add">＋ 추억 남기기</button></span></div>' +
+      (pick ? '<p class="rhint">지울 추억의 ✕ 를 누르세요.</p>' : '') + '<div class="album' + (pick ? ' picking' : '') + '">' +
       st.album.slice().sort(function (a, b) { return (b.date || '0') < (a.date || '0') ? -1 : 1; }).map(function (a) {
         var nc = (a.comments || []).length;
-        return '<button class="acard" data-open="' + esc(a.id) + '"><div class="apic">' + pic(a) + '</div>' +
+        return '<button class="acard" data-open="' + esc(a.id) + '">' + (pick ? '<span class="adel" data-del-a="' + esc(a.id) + '" aria-label="이 추억 지우기">✕</span>' : '') + '<div class="apic">' + pic(a) + '</div>' +
           '<div class="at"><b>' + esc(a.title || '제목 없음') + '</b><span>' + esc([a.place, a.date ? nice(a.date) : ''].filter(Boolean).join(' · ') || '날짜 · 장소를 채워 주세요') + '</span>' +
           (a.eve ? '<em>“' + esc(a.eve) + '”</em>' : '') + (nc ? '<small>덧글 ' + nc + '</small>' : '') + '</div></button>';
       }).join('') + '</div></div>' +
@@ -104,7 +105,7 @@
     var a = st.album.filter(function (x) { return x.id === cur; })[0];
     if (!a) { view = 'home'; return render(); }
     var cs = a.comments || [], wait = asking[a.id];
-    root.innerHTML = '<div class="mview"><div class="mtop"><button class="mini" data-act="back">‹ 앨범</button><button class="mini" data-act="edit">고치기</button></div>' +
+    root.innerHTML = '<div class="mview"><div class="mtop"><button class="mini" data-act="back">‹ 앨범</button><span class="mbtns"><button class="mini" data-act="edit">고치기</button><button class="mini danger-t" data-act="delView">지우기</button></span></div>' +
       '<div class="mpic">' + pic(a) + '</div>' +
       '<h3>' + esc(a.title || '제목 없음') + '</h3><div class="msub">' + esc([a.place, a.date ? nice(a.date) : ''].filter(Boolean).join(' · ')) + '</div>' +
       (a.memo ? '<p class="mmemo">' + esc(a.memo) + '</p>' : '') +
@@ -202,6 +203,8 @@
       render();
     });
     root.addEventListener('click', async function (e) {
+      var x = e.target.closest('[data-del-a]');
+      if (x) { e.stopPropagation(); delAlbum(x.dataset.delA); return; }
       var b = e.target.closest('button'); if (!b || busy) return;
       if (b.closest('#cForm')) return;
       if (b.dataset.open) { cur = b.dataset.open; view = 'view'; render(); var a0 = byId(st, cur); if (a0 && !a0.eve) askEve(cur); return; }
@@ -225,10 +228,8 @@
         var ev = { id: uid('e'), title: t, date: dd, yearly: $('#eY').checked };
         view = 'home'; save('기념일', function (d) { d.events.push(ev); }); render(); return;
       }
-      if (a === 'delA') {
-        if (window.EveApp && !(await EveApp.ask({ text: '이 추억을 지울까요? 덧글도 같이 지워져요.', ok: '지우기', danger: true }))) return;
-        var did = editing.id; view = 'home'; save('추억 지움', function (d) { d.album = d.album.filter(function (x) { return x.id !== did; }); }); render(); return;
-      }
+      if (a === 'pick') { pick = !pick; render(); return; }
+      if (a === 'delA' || a === 'delView') { delAlbum(a === 'delA' ? editing.id : cur); return; }
       if (a === 'saveA') {
         keepForm();
         var it = editing;
@@ -249,6 +250,14 @@
         } catch (er) { busy = false; renderEdit(); if (window.EveApp) EveApp.err(er); }
       }
     });
+  }
+  async function delAlbum(id) {         // 정말 지울지 한 번 더 묻고 지움
+    var a = byId(st, id); if (!a) return;
+    var ok = window.EveApp ? await EveApp.ask({ title: '정말로 지울까요?', text: '“' + (a.title || '제목 없음') + '” 추억을 지우면 사진 · 이브의 한마디 · 덧글도 같이 지워지고 되돌릴 수 없어요.', ok: '지우기', danger: true }) : confirm('정말로 지울까요?');
+    if (!ok) return;
+    view = 'home';
+    await save('추억 지움', function (d) { d.album = d.album.filter(function (x) { return x.id !== id; }); });
+    render(); if (window.EveApp) EveApp.toast('추억을 지웠어요');
   }
   function keepForm() {
     if (!$('#mT')) return;
