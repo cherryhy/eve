@@ -1055,6 +1055,12 @@
     ai: function (mode, inputs) { return requestAI(mode, inputs); }, busy: function (mode, key) { return busyWith(mode, key); },
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };
+  $('#btnCall').addEventListener('click', async function () {        // 하영이 먼저 전화 걸기
+    if (!window.Call) return;
+    var v = await ask({ title: aiName() + '에게 전화 · 받으면 먼저 할 말 (비워도 돼요)', input: '', ok: '걸기' });
+    if (v === null) return;
+    Call.dial(String(v).trim());
+  });
   document.querySelector('#tabRoom .seg').addEventListener('click', function (e) {    // 방 탭: 펜트하우스 / 우리 아기
     var b = e.target.closest('[data-sub]'); if (!b) return;
     Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });

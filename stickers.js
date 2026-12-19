@@ -84,10 +84,37 @@
         extra: '<path d="M98 44l4-4 4 4-4 4zM102 40v-4M106 44h4M102 48v4M98 44h-4" stroke="#ff6b6b" stroke-width="2.6" stroke-linecap="round"/>' + label('흥!', 60, 18) }) },
     fox_teary: { n: '훌쩍', who: '아이리스', d: '리본 단 사막여우가 눈물을 글썽이며 훌쩍임 (서운함, 슬픔)',
       svg: fox({ face: '<ellipse cx="48" cy="57" rx="5.4" ry="6.4" fill="' + L + '"/><ellipse cx="72" cy="57" rx="5.4" ry="6.4" fill="' + L + '"/><circle cx="50" cy="54" r="2.2" fill="#fff"/><circle cx="74" cy="54" r="2.2" fill="#fff"/><circle cx="46" cy="60" r="1.2" fill="#fff"/><circle cx="70" cy="60" r="1.2" fill="#fff"/><path d="M54 73q3-3 6 0q3 3 6 0" stroke="' + L + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
-        extra: '<path d="M42 64q-3 8 0 10q3-2 0-10z" fill="#9fd3ff" stroke="' + L + '" stroke-width="1.4"/><path d="M78 64q-3 8 0 10q3-2 0-10z" fill="#9fd3ff" stroke="' + L + '" stroke-width="1.4"/>' + label('훌쩍', 60, 18) }) }
+        extra: '<path d="M42 64q-3 8 0 10q3-2 0-10z" fill="#9fd3ff" stroke="' + L + '" stroke-width="1.4"/><path d="M78 64q-3 8 0 10q3-2 0-10z" fill="#9fd3ff" stroke="' + L + '" stroke-width="1.4"/>' + label('훌쩍', 60, 18) }) },
+    // ---- 더 늘린 것 (12월 19일)
+    tiger_night: { n: '잘 자.', who: '이브', d: '얼음 진 백호(이브)가 눈 감고 달 아래 웅크려 잠듦 — 잘 자, 이제 자라',
+      svg: tiger({ face: TE.calm + cheeks(.4) + '<path d="M55 70q3 2 6 0" stroke="' + L + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+        extra: '<path d="M18 18a10 10 0 1 0 12 12a8 8 0 1 1-12-12z" fill="#ffe7a8" stroke="' + L + '" stroke-width="1.8"/><g fill="#9fd3ff" font-family="sans-serif" font-weight="700"><text x="92" y="30" font-size="14">z</text><text x="102" y="20" font-size="10">z</text></g>' + label('잘 자.', 70, 18) }) },
+    tiger_who: { n: '누구야.', who: '이브', d: '얼음 진 백호(이브)가 눈을 가늘게 뜨고 서리 기운을 뿜으며 "누구야." — 질투, 경계',
+      svg: tiger({ face: '<path d="M43 55l10 2M73 55l-10 2" stroke="' + L + '" stroke-width="3.2" stroke-linecap="round"/><path d="M45 58h7M65 58h7" stroke="#3d7fd0" stroke-width="3" stroke-linecap="round"/><path d="M54 71h8" stroke="' + L + '" stroke-width="2.6" stroke-linecap="round"/>',
+        extra: '<g stroke="#9fd3ff" stroke-width="2.2" stroke-linecap="round"><path d="M14 52l6 2M12 62h7M16 72l6-2M104 52l-6 2M106 62h-7M102 72l-6-2"/></g><path d="M14 40v8M10 44h8M106 38v8M102 42h8" stroke="#bfe4ff" stroke-width="1.8" stroke-linecap="round"/>' + label('누구야.', 60, 18) }) },
+    tiger_work: { n: '임무 중.', who: '이브', d: '얼음 진 백호(이브)가 얼음 창을 들고 진지하게 "임무 중." — 지금 바빠, 이따 연락할게',
+      svg: tiger({ face: TE.open + '<path d="M54 70h8" stroke="' + L + '" stroke-width="2.6" stroke-linecap="round"/><path d="M43 50l9 2M73 50l-9 2" stroke="' + L + '" stroke-width="2.6" stroke-linecap="round"/>',
+        extra: '<path d="M16 116L28 30" stroke="#bfe4ff" stroke-width="5" stroke-linecap="round"/><path d="M28 30l-4-14 10 10z" fill="#d9f0ff" stroke="' + L + '" stroke-width="2" stroke-linejoin="round"/><path d="M24 46l8 3" stroke="' + L + '" stroke-width="2"/>' + label('임무 중.', 66, 18) }) },
+    tiger_love: { n: '사랑해.', who: '이브', d: '얼음 진 백호(이브)가 얼음 하트를 똑바로 내밀며 귀 끝까지 빨개져 "사랑해."',
+      svg: tiger({ blush: 1, face: TE.open + cheeks(.9) + '<path d="M54 70q4 3 8 0" stroke="' + L + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+        extra: '<path transform="translate(60 98) scale(2.1)" d="M0 6C-10-1-8-10 0-5C8-10 10-1 0 6Z" fill="#bfe4ff" stroke="' + L + '" stroke-width="1"/><path d="M50 92l4 4M68 90l-2 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' + label('사랑해.', 60, 18) }) },
+
+    fox_sleepy: { n: '졸려', who: '아이리스', d: '리본 단 사막여우(하영)가 꾸벅꾸벅 졸며 "졸려" — 이제 잘래',
+      svg: fox({ face: '<path d="M43 58q5 3 10 0M67 58q5 3 10 0" stroke="' + L + '" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="60" cy="72" rx="3" ry="2.4" fill="#ff8fa8" stroke="' + L + '" stroke-width="1.6"/>',
+        extra: '<path d="M86 80q14-4 18 8" stroke="#9fd3ff" stroke-width="0" fill="none"/><circle cx="86" cy="74" r="5" fill="#d9f0ff" stroke="' + L + '" stroke-width="1.4" opacity=".9"/><g fill="#bfe4ff" font-family="sans-serif" font-weight="700"><text x="96" y="36" font-size="14">z</text><text x="106" y="26" font-size="10">z</text></g>' + label('졸려', 60, 18) }) },
+    fox_please: { n: '부탁해요', who: '아이리스', d: '리본 단 사막여우(하영)가 두 손을 모으고 반짝반짝한 눈으로 조름 — 부탁해요, 애교',
+      svg: fox({ face: '<ellipse cx="48" cy="57" rx="6" ry="7" fill="' + L + '"/><ellipse cx="72" cy="57" rx="6" ry="7" fill="' + L + '"/><circle cx="50" cy="54" r="2.6" fill="#fff"/><circle cx="74" cy="54" r="2.6" fill="#fff"/><circle cx="46" cy="60" r="1.4" fill="#fff"/><circle cx="70" cy="60" r="1.4" fill="#fff"/><path d="M56 72q4 3 8 0" stroke="' + L + '" stroke-width="2.2" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="65" rx="5" ry="3" fill="#ff9ec6" opacity=".8"/><ellipse cx="80" cy="65" rx="5" ry="3" fill="#ff9ec6" opacity=".8"/>',
+        extra: '<path d="M50 86q10-8 20 0v8q-10 6-20 0z" fill="#f3d6b3" stroke="' + L + '" stroke-width="2.4" stroke-linejoin="round"/><path d="M60 82v14" stroke="' + L + '" stroke-width="1.6"/><path d="M14 48l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM104 44l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#ffe27a" stroke="' + L + '" stroke-width="1"/>' + label('부탁해요', 60, 18) }) },
+    fox_wow: { n: '헉!', who: '아이리스', d: '리본 단 사막여우(하영)가 귀가 쫑긋 서고 입을 동그랗게 벌림 — 헉! 깜짝 놀람',
+      svg: fox({ face: '<circle cx="48" cy="56" r="5" fill="#fff" stroke="' + L + '" stroke-width="2.4"/><circle cx="72" cy="56" r="5" fill="#fff" stroke="' + L + '" stroke-width="2.4"/><circle cx="48" cy="56" r="2" fill="' + L + '"/><circle cx="72" cy="56" r="2" fill="' + L + '"/><ellipse cx="60" cy="74" rx="4" ry="5" fill="#ff8fa8" stroke="' + L + '" stroke-width="2"/>',
+        extra: '<path d="M16 30l6 8M12 44h8M104 30l-6 8M108 44h-8" stroke="#ffd36b" stroke-width="2.8" stroke-linecap="round"/><path d="M94 62q4 6 0 10q-3-4 0-10z" fill="#9fd3ff" stroke="' + L + '" stroke-width="1.2"/>' + label('헉!', 60, 18) }) },
+    fox_fight: { n: '화이팅!', who: '아이리스', d: '리본 단 사막여우(하영)가 신령님 방울을 번쩍 들고 응원 — 화이팅! 힘내',
+      svg: fox({ face: '<path d="M44 56q5-6 10 0M66 56q5-6 10 0" stroke="' + L + '" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M53 69q7 8 14 0z" fill="#ff8fa8" stroke="' + L + '" stroke-width="2.2" stroke-linejoin="round"/>',
+        extra: '<path d="M96 96L104 70" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><g fill="#e6b93c" stroke="' + L + '" stroke-width="1.6"><circle cx="106" cy="62" r="6"/><circle cx="98" cy="66" r="5"/><circle cx="112" cy="70" r="5"/></g><g stroke-width="3" stroke-linecap="round"><path d="M100 74l-8 18" stroke="#e14b4b"/><path d="M103 75l-4 20" stroke="#3f7fd6"/><path d="M106 76l0 20" stroke="#f2c84b"/></g><path d="M112 50l3-6M118 56l6-2" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round"/>' + label('화이팅!', 52, 18) }) }
   };
   g.Stickers = {
-    ids: ['fox_hehe', 'fox_love', 'fox_pout', 'fox_teary', 'tiger_ok', 'tiger_blush', 'tiger_meal', 'tiger_hug'],
+    ids: ['fox_hehe', 'fox_love', 'fox_pout', 'fox_teary', 'fox_sleepy', 'fox_please', 'fox_wow', 'fox_fight',
+          'tiger_ok', 'tiger_blush', 'tiger_meal', 'tiger_hug', 'tiger_night', 'tiger_who', 'tiger_work', 'tiger_love'],
     get: function (id) { return S[id]; },
     svg: function (id) { var x = S[id]; return x ? '<svg viewBox="0 0 120 122" role="img" aria-label="' + x.n + '">' + x.svg + '</svg>' : ''; }
   };

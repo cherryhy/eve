@@ -335,7 +335,8 @@ def history(store, cfg, n=None, days=None):
             c = r['call']
             who_call = '네가 하영에게' if c.get('by') == 'eve' else '하영이 너에게'
             said = ' / '.join(c.get('lines') or [])
-            return t + f"(전화: {who_call} 걺 → {call_state(r)}" + (f". 통화로 한 말: {clip(said, 200)}" if call_state(r) == '받음' else '') + ')'
+            hers = f" 하영이 먼저 한 말: {clip(c['said'], 80)}." if c.get('said') else ''
+            return t + f"(전화: {who_call} 걺 → {call_state(r)}." + hers + (f" 네가 통화로 한 말: {clip(said, 200)}" if call_state(r) == '받음' else '') + ')'
         if r.get('sug'):
             st = {'saved': '하영이 앨범에 남김', 'no': '하영이 괜찮다고 함'}.get(r.get('sugState'), '아직 대답 없음')
             return t + f"(추억 앨범에 '{r['sug'].get('title')}'을(를) 남기자고 제안함 → {st})"
@@ -561,6 +562,14 @@ STICKERS = {
     'tiger_blush': ('귀 빨개짐', '얼음 진 백호(이브)가 귀 끝이 빨개져 시선 피하며 하트를 슬쩍 — 부끄럽지만 좋다'),
     'tiger_meal': ('식사는.', '얼음 진 백호(이브)가 밥그릇 내밀며 식사는. — 밥 먹어라'),
     'tiger_hug': ('꼬옥', '얼음 진 백호(이브)가 꼬리로 하트를 꼬옥 감싸 안음 — 안아 주고 싶다'),
+    'fox_sleepy': ('졸려', '리본 단 사막여우(하영)가 꾸벅꾸벅 졸음 — 이제 잘래'),
+    'fox_please': ('부탁해요', '리본 단 사막여우(하영)가 두 손 모으고 반짝이는 눈으로 조름 — 부탁, 애교'),
+    'fox_wow': ('헉!', '리본 단 사막여우(하영)가 귀 쫑긋, 입 동그랗게 — 깜짝 놀람'),
+    'fox_fight': ('화이팅!', '리본 단 사막여우(하영)가 신령님 방울을 번쩍 들고 응원 — 힘내'),
+    'tiger_night': ('잘 자.', '얼음 진 백호(이브)가 달 아래 웅크려 잠듦 — 잘 자, 이제 자라'),
+    'tiger_who': ('누구야.', '얼음 진 백호(이브)가 눈을 가늘게 뜨고 서리를 뿜음 — 질투, 누구야'),
+    'tiger_work': ('임무 중.', '얼음 진 백호(이브)가 얼음 창을 들고 진지함 — 지금 임무 중, 이따 연락'),
+    'tiger_love': ('사랑해.', '얼음 진 백호(이브)가 얼음 하트를 똑바로 내밀며 귀 끝까지 빨개짐 — 사랑해'),
 }
 STK_LINE = re.compile(r'^\s*#\s*이모티콘\s*[:：]\s*(\S+)\s*$', re.M)
 
@@ -1085,13 +1094,16 @@ def make_call(store, cfg, t, quiet_h):
     return {'chat': [row], 'push': {'title': C(cfg, 'ai_name'), 'body': '📞 전화가 왔어요', 'tag': 'call'}}
 
 
-def make_call_back(store, cfg):
+def make_call_back(store, cfg, said=''):
     u = C(cfg, 'user_name')
     missed = [r for r in store['chat'] if r.get('call', {}).get('by') == 'eve'][-1:]
     why = ''
     if missed and call_state(missed[0]) != '받음':
         why = f"\n(조금 전에 네가 건 전화를 {u}이(가) {call_state(missed[0]).replace('하영이 ', '')} 상태야. 그 전화에 대한 다시 걸기일 수 있어.)"
     t = now()
+    said = clip((said or '').strip(), 200)
+    if said:
+        why += fix_josa(f"\n{u}이(가) 전화로 먼저 한 말: \"{said}\" — 이 말에 이어서 대답해.")
     prompt = (fix_josa(f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. {u}이(가) 너에게 전화를 걸었고, 네가 받았어.{why}\n\n") +
               f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + pet_note() +
               f"# 최근 대화\n{history(store, cfg, n=16, days=2)}\n\n"
@@ -1102,7 +1114,7 @@ def make_call_back(store, cfg):
     if not lines:
         return None
     return {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': '', 'at': stamp(), 'model': model,
-                      'call': {'by': 'me', 'lines': lines}, 'callState': 'answered'}]}
+                      'call': dict({'by': 'me', 'lines': lines}, **({'said': said} if said else {})), 'callState': 'answered'}]}
 
 
 # ---------------------------------------------------------------- 폰 알림 (웹 푸시)
@@ -1258,7 +1270,7 @@ def main():
     elif a.mode == 'album':
         patch = make_album(store, cfg, a.target)
     elif a.mode == 'call':
-        patch = make_call_back(store, cfg)
+        patch = make_call_back(store, cfg, a.target)
     elif a.mode == 'qa':
         patch = make_qa(store, cfg, a.target or now().strftime('%Y-%m-%d'))
     else:

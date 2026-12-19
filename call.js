@@ -30,7 +30,7 @@
         (c.after || []).map(function (a) { return '<div class="bub callafter">' + esc(a) + '</div>'; }).join('');
     }
     return '<div class="callc done">' + ic + '<div><b>' + (c.by === 'me' ? '내가 건 전화' : '통화') + '</b><small>' + (m.dur ? mmss(m.dur) : t) + '</small></div><button data-call="back" class="sub">다시 걸기</button></div>' +
-      (lines ? '<details class="vm"><summary>통화 내용 보기</summary><p>' + lines + '</p></details>' : '');
+      (lines ? '<details class="vm"><summary>통화 내용 보기</summary><p>' + (c.said ? '<span class="vmme">나: ' + esc(c.said) + '</span><br>' : '') + lines + '</p></details>' : '');
   }
 
   // ---------------------------------------------------------------- 화면
@@ -47,13 +47,14 @@
     cur = { m: m, mode: 'in' };
     screen(face() + '<div class="cs-st">전화 거는 중…</div><div class="cs-btns"><button class="cs-no" data-cs="no">거절</button><button class="cs-yes" data-cs="yes">받기</button></div>');
   }
-  function talk(lines, onEnd) {
+  function talk(lines, onEnd, mine) {
     startAt = Date.now();
     screen(face() + '<div class="cs-st" id="csT">0:00</div><div class="cs-lines" id="csL"></div>' +
       '<div class="cs-btns"><button class="cs-spk' + (tts() ? ' on' : '') + '" data-cs="spk">' + (tts() ? '목소리 켜짐' : '목소리 꺼짐') + '</button><button class="cs-no" data-cs="end">끊기</button></div>');
     timer = setInterval(function () { var t = document.getElementById('csT'); if (t) t.textContent = mmss((Date.now() - startAt) / 1000); }, 500);
     cur.onEnd = onEnd;
     var i = 0, box = document.getElementById('csL');
+    if (mine) { var q = document.createElement('p'); q.className = 'me'; q.textContent = mine; box.appendChild(q); }
     (function next() {
       if (!cur || cur.mode !== 'talk') return;
       if (i >= lines.length) { cur.endT = setTimeout(function () { if (cur && cur.mode === 'talk') finish(true); }, 2500); return; }
@@ -79,19 +80,19 @@
   }
 
   // 하영이 다시 걸기 → 신호음 화면 → Actions 가 이브 대사를 쓰면 통화 시작
-  async function back() {
+  async function back(said) {
     var a = app(); if (!a.ai) return;
     var since = new Date().toISOString();
     cur = { mode: 'dial' };
     screen(face('신호 가는 중…') + '<div class="cs-st">연결 중…</div><div class="cs-btns"><button class="cs-no" data-cs="cancel">끊기</button></div>');
-    var res = await a.ai('call', {});
+    var res = await a.ai('call', said ? { target: said.slice(0, 200) } : {});
     if (!cur || cur.mode !== 'dial') return;                     // 그 사이 끊음
     if (res !== 'success') { el.querySelector('.cs-st').textContent = '이브가 받지 않아요'; setTimeout(close, 1800); return; }
     var st = a.store ? a.store() : { chat: [] };
     var m = st.chat.filter(function (x) { return x.call && x.call.by === 'me' && Date.parse(x.at) > Date.parse(since) - 60000; }).pop();
     if (!m) { el.querySelector('.cs-st').textContent = '이브가 받지 않아요'; setTimeout(close, 1800); return; }
     cur = { m: m, mode: 'talk' };
-    talk(m.call.lines || [], function (dur) { save(m.id, { dur: dur }); });
+    talk(m.call.lines || [], function (dur) { save(m.id, { dur: dur }); }, m.call.said);
   }
 
   function onClick(e) {
@@ -116,6 +117,7 @@
       var m = (chat || []).filter(function (x) { return x.call && x.call.by === 'eve' && state(x) === 'ringing'; }).pop();
       if (m && !seen[m.id]) { seen[m.id] = 1; incoming(m); }
     },
-    act: function (m, k) { if (k === 'pick') { seen[m.id] = 1; incoming(m); } else if (k === 'back') back(); }
+    act: function (m, k) { if (k === 'pick') { seen[m.id] = 1; incoming(m); } else if (k === 'back') back(); },
+    dial: function (said) { if (!cur) back(said); }
   };
 })();
