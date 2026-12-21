@@ -210,10 +210,12 @@
         var wait = Gem.key() ? '(몇 초)' : '(1분쯤)';
         var html = bdayBanner() + '<div class="newbar">' + (genBusy ? '<button class="newbtn" disabled>✨ ' + (genBusy === 'pub' ? '공계' : '비계') + ' 새 글 쓰는 중… ' + wait + '</button>' :
             '<button class="newbtn" data-gen="pub">📢 공계 새 글</button><button class="newbtn priv" data-gen="priv">' + I.lock + ' 비계 새 글</button>') + '</div>';
+        if (!Gem.key()) html += '<button class="nokey" id="nokey">⚡ 답이 느려요? 설정에서 키를 넣으면 몇 초 만에 와요</button>';
         html += list.length ? list.map(function (p) { return postHTML(p); }).join('') :
             '<div class="empty">' + (filter === 'me' ? '아직 내가 쓴 글이 없어요.<br>오른쪽 아래 ＋로 써 보세요.' : '아직 글이 없어요.<br>위의 <b>공계 / 비계 새 글</b>을 눌러 보세요.') + '</div>';
         var y = box.scrollTop;
         box.innerHTML = html; box.scrollTop = y;
+        if ($('#nokey')) $('#nokey').onclick = function () { $('#setBtn').click(); };
         $$('[data-gen]', box).forEach(function (b) { b.onclick = function () { generate(b.getAttribute('data-gen')); }; });
         $$('[data-bdw]', box).forEach(function (b) { b.onclick = function () { compose(prof('priv').handle + ' 생일 축하해요 🎂 '); }; });
         bindPosts(box);
@@ -526,9 +528,13 @@
                     '<div class="field"><label>소개</label><textarea data-k="' + a + '.bio" placeholder="프로필 소개 (선택)">' + esc(d.bio || '') + '</textarea></div></div>';
             };
             body.innerHTML = '<div class="form"><h3>계정</h3>' + card('pub', '공계') + card('priv', '비계 🔒') + card('me', '내 계정') +
-                '<h3>글 분위기</h3><div class="field"><label>공계는 이런 느낌으로</label><textarea data-k="style_pub" placeholder="' + esc(STYLE.pub.replace('{user}', cfg.user_name || '나')) + '">' + esc(draft.style_pub || '') + '</textarea></div>' +
-                '<div class="field"><label>비계는 이런 느낌으로</label><textarea data-k="style_priv" placeholder="' + esc(STYLE.priv.replace('{user}', cfg.user_name || '나')) + '">' + esc(draft.style_priv || '') + '</textarea></div>' +
+                '<h3>글 분위기</h3><div class="field"><label>공계는 이런 느낌으로</label><textarea data-k="style_pub" placeholder="' + esc(Gem.names(cfg, STYLE.pub)) + '">' + esc(draft.style_pub || '') + '</textarea></div>' +
+                '<div class="field"><label>비계는 이런 느낌으로</label><textarea data-k="style_priv" placeholder="' + esc(Gem.names(cfg, STYLE.priv)) + '">' + esc(draft.style_priv || '') + '</textarea></div>' +
                 '<p class="note">비워 두면 회색 글씨(기본)대로 써요. 성격·말투는 이브 앱 설정의 캐릭터 프롬프트를 같이 써요.</p>' +
+                '<h3>빠른 답 (구글 AI 키)</h3><div class="card"><div class="field"><label>' + (Gem.key() ? '✅ 이 앱에 키가 들어 있어요 — 답글·새 글이 몇 초 만에 와요' : '⚠️ 이 앱엔 키가 없어서 답글·새 글이 서버를 거쳐 1~3분 걸려요') + '</label>' +
+                '<input type="password" id="gkIn" placeholder="AQ. 로 시작하는 키 붙여 넣기" autocomplete="off"></div>' +
+                '<div class="row" style="gap:8px"><button class="ghost" id="gkSave" style="flex:1">키 넣기</button>' + (Gem.key() ? '<button class="ghost" id="gkDel">지우기</button>' : '') + '</div>' +
+                '<p class="note">이브 앱 통화용 키와 같은 키예요. 홈 화면 앱은 저장 공간이 따로라서 여기에도 한 번 넣어야 해요. 이 폰에만 저장돼요.</p></div>' +
                 '<h3>생일</h3><div class="card"><div class="field"><label>' + esc(prof('priv').name) + ' 생일 (월-일)</label><input type="text" data-k="bday_ai" value="' + esc(draft.bday_ai || '') + '" placeholder="12-24" inputmode="numeric"></div>' +
                 '<div class="field"><label>내 생일 (월-일)</label><input type="text" data-k="bday_me" value="' + esc(draft.bday_me || '') + '" placeholder="10-12" inputmode="numeric"></div>' +
                 '<p class="note">프로필에 🎈로 보이고, 일주일 전부터 위에 알림이 떠요. 그날엔 이브도 알고 글·답글에 반영해요.</p></div>' +
@@ -554,6 +560,13 @@
                     catch (e) { fail(e, '사진'); }
                 };
             });
+            $('#gkSave', body).onclick = function () {
+                var v = ($('#gkIn', body).value || '').replace(/\s+/g, '');
+                if (!/^(AIza|AQ\.)[\w.\-]{16,}$/.test(v)) { toast('키 모양이 이상해요. AQ. 또는 AIza 로 시작하는 키를 통째로 붙여 넣어 주세요', 3500); return; }
+                try { localStorage.setItem('eve.gem_key', v); } catch (e) { }
+                toast('키를 넣었어요. 이제 빨라져요'); drawSheet();
+            };
+            if ($('#gkDel', body)) $('#gkDel', body).onclick = function () { try { localStorage.removeItem('eve.gem_key'); } catch (e) { } toast('지웠어요'); drawSheet(); };
             $('#autoOn', body).onchange = function () { draft.auto = this.checked ? 'on' : 'off'; };
             $('#kb', body).onclick = function () { this.textContent = Core.keyText(); };
             $('#kc', body).onclick = function () { copy(Core.keyText()); };

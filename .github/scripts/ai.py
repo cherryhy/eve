@@ -1321,7 +1321,7 @@ def make_sns(store, cfg, sns, auto=False, acct=''):
               '- JSON만 출력: {"posts":[{"acct":"pub 또는 priv","text":"글","likes":123,"scene":""}]}')
     try:
         text, model = gemini(models(cfg, 'light'), sns_system(cfg), fix_josa(prompt), temperature=float(C(cfg, 'temperature')),
-                             think_level=think(cfg, 'chat'))
+                             think_level='low')                 # 짧은 글이라 깊게 생각 안 해도 됨 (빠르게)
     except SystemExit as e:
         if auto:
             print('[SNS 건너뜀]', str(e).split('\n')[0])
@@ -1395,7 +1395,7 @@ def make_sns_reply(store, cfg, sns, quiet=False):
                   '- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}')
         try:
             text, model = gemini(models(cfg, 'light'), sns_system(cfg), fix_josa(prompt),
-                                 temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'), images=imgs)
+                                 temperature=float(C(cfg, 'temperature')), think_level='low', images=imgs)
         except SystemExit as e:
             if out['replies'] or quiet:
                 print('[SNS 답글 멈춤]', str(e).split('\n')[0])
