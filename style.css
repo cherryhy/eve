@@ -599,3 +599,13 @@ a { color: #7fc4ff; }
 .cs-lines p.me { color: #ffb3d1; opacity: .75; font-size: 15px; }
 .vm .vmme { color: #ffb3d1; }
 .stkpick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* 통화 중 말하기 */
+#callScr .cs-say { display: flex; gap: 8px; width: min(92%, 420px); margin: 6px auto 18px; }
+#callScr .cs-say input { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 16px; outline: none; }
+#callScr .cs-say input::placeholder { color: rgba(255,255,255,.45); }
+#callScr .cs-say button { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: #4aa8e8; color: #fff; font-size: 20px; font-weight: 700; }
+#callScr .cs-lines p.dots { opacity: .55; letter-spacing: 2px; }
+#callScr .cs-lines p.dots.fail { letter-spacing: 0; font-size: 14px; }
+#callScr .cs-lines { justify-content: flex-start; }
+#callScr .cs-lines > :first-child { margin-top: auto; }

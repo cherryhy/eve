@@ -336,7 +336,9 @@ def history(store, cfg, n=None, days=None):
             who_call = '네가 하영에게' if c.get('by') == 'eve' else '하영이 너에게'
             said = ' / '.join(c.get('lines') or [])
             hers = f" 하영이 먼저 한 말: {clip(c['said'], 80)}." if c.get('said') else ''
-            return t + f"(전화: {who_call} 걺 → {call_state(r)}." + hers + (f" 네가 통화로 한 말: {clip(said, 200)}" if call_state(r) == '받음' else '') + ')'
+            turns = ' / '.join(('하영: ' if x.get('who') == 'me' else '너: ') + str(x.get('text') or '') for x in c.get('turns') or [])
+            return t + f"(전화: {who_call} 걺 → {call_state(r)}." + hers + (f" 네가 통화로 한 말: {clip(said, 200)}" if call_state(r) == '받음' else '') + \
+                (f" 이어진 통화: {clip(turns, 500)}" if turns else '') + ')'
         if r.get('sug'):
             st = {'saved': '하영이 앨범에 남김', 'no': '하영이 괜찮다고 함'}.get(r.get('sugState'), '아직 대답 없음')
             return t + f"(추억 앨범에 '{r['sug'].get('title')}'을(를) 남기자고 제안함 → {st})"
@@ -1117,6 +1119,36 @@ def make_call_back(store, cfg, said=''):
                       'call': dict({'by': 'me', 'lines': lines}, **({'said': said} if said else {})), 'callState': 'answered'}]}
 
 
+def make_call_turn(store, cfg, mid):
+    """통화 중 하영이 한 말에 이브가 대답 (폰에 구글 키가 없을 때 쓰는 느린 길)"""
+    m = next((r for r in store['chat'] if r.get('id') == mid and r.get('call')), None)
+    if not m:
+        print('그 통화를 못 찾았어요.')
+        return None
+    c = m['call']
+    turns = c.get('turns') or []
+    if not turns or turns[-1].get('who') != 'me':
+        print('대답할 말이 없어요.')
+        return None
+    u = C(cfg, 'user_name')
+    t = now()
+    talk = [f"{u}: {c['said']}"] if c.get('said') else []
+    talk += ['너: ' + x for x in c.get('lines') or []]
+    talk += [(f'{u}: ' if x.get('who') == 'me' else '너: ') + str(x.get('text') or '') for x in turns]
+    prompt = (fix_josa(f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}. 너는 지금 {u}와(과) 전화 통화 중이야.\n\n") +
+              f"# 기억\n{memory(store)}\n\n" + status_note() +
+              f"# 최근 메신저 대화\n{history(store, cfg, n=12, days=2)}\n\n"
+              "# 지금까지 통화 (마지막이 방금)\n" + '\n'.join(talk[-30:]) + "\n\n" +
+              fix_josa(f"# 쓰는 법\n- {u}이(가) 방금 한 말에 전화로 대답해. 한 줄에 한 문장씩 1~3줄. 전화 말투, 짧게, 네 말투 그대로. 따옴표·이름표·지문 없이."))
+    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt,
+                         temperature=float(C(cfg, 'temperature')), think_level='low')
+    lines = [re.sub(r'^(이브|이온|차이온|너)\s*[:：]\s*', '', x.strip().strip('"“”-· ')).strip('"“” ') for x in re.sub(r'\*[^*\n]+\*', '', text).split('\n')]
+    lines = [clip(x, 160) for x in lines if x][:4]
+    if not lines:
+        return None
+    return {'callturn': {'id': mid, 'after': turns[-1].get('at') or '', 'add': [{'who': 'eve', 'text': l, 'at': stamp()} for l in lines]}}
+
+
 # ---------------------------------------------------------------- 폰 알림 (웹 푸시)
 def send_push(patch_file):
     try:
@@ -1442,6 +1474,13 @@ def apply(store, patch):
                 log.append(old)
             store['memory_log'] = log[-40:]
         store['memory'] = patch['memory']
+    ct = patch.get('callturn')
+    if ct:
+        for r in store['chat']:
+            if r.get('id') == ct['id'] and r.get('call'):
+                tl = r['call'].setdefault('turns', [])
+                if not any(x.get('who') == 'eve' and x.get('at', '') > ct.get('after', '') for x in tl):
+                    tl.extend(ct['add'])
     archive(store['chat'])                       # 지난달까지 대화는 월별 기록으로 (지워지기 전에)
     cut = (now() - timedelta(days=KEEP_DAYS)).strftime('%Y-%m-%d')
     store['chat'] = sorted((r for r in store['chat'] if r['at'][:10] >= cut), key=lambda r: r['at'])
@@ -1452,7 +1491,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'sns', 'sns_reply', 'sns_auto', 'wait', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'callturn', 'sns', 'sns_reply', 'sns_auto', 'wait', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -1522,6 +1561,8 @@ def main():
         patch = make_album(store, cfg, a.target)
     elif a.mode == 'call':
         patch = make_call_back(store, cfg, a.target)
+    elif a.mode == 'callturn':
+        patch = make_call_turn(store, cfg, a.target)
     elif a.mode == 'sns':
         sp = make_sns(store, cfg, sns_load())
         patch = {'sns': sp} if sp else None

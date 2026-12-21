@@ -751,13 +751,26 @@
       '<button class="btn sub" id="tkDel">토큰 지우기</button>' +
       '<div class="field" style="margin-top:16px"><label>열쇠 (VAULT_KEY)</label><div class="keybox masked" id="kBox">' + esc(key || '(없음)') + '</div><div class="hint">눌러서 보기. 잃어버리면 대화를 못 열어요.</div></div>' +
       '<div class="two"><button class="btn sub" id="kCopy">열쇠 복사</button><button class="btn sub" id="kChange">열쇠 바꾸기</button></div>' +
+      '<div class="field" style="margin-top:16px"><label>통화용 구글 AI 키 ' + (gemKey() ? '(들어 있음)' : '(없음)') + '</label><div class="two"><input type="password" id="gkIn" placeholder="AIza… 로 시작하는 키" style="flex:2"><button class="mini" id="gkSave">넣기</button></div>' +
+      '<div class="hint">넣어 두면 통화할 때 이브가 2~5초 만에 바로 대답해요. 없으면 한 마디에 30초~1분. 저장소 비밀값에 넣은 GEMINI_API_KEY와 같은 키(aistudio.google.com)를 쓰면 돼요. 이 기기에만 저장돼요.</div>' +
+      (gemKey() ? '<button class="btn sub" id="gkDel">통화용 키 지우기</button>' : '') + '</div>' +
       '<div class="field" style="margin-top:16px"><label>시작 화면 (잠금화면처럼)</label><div class="splash" id="spPrev"></div><div class="hint">앱을 열 때 시계와 같이 나오는 배경이에요. 이 기기에만 저장돼요.</div>' +
       '<div class="two"><label class="btn sub" for="spFile">사진 고르기</label><button class="btn sub" id="spReset">기본(녹트라 밤)</button></div><input type="file" id="spFile" accept="image/*" hidden></div></div>';
     $('#sBody').innerHTML = h;
     bindSettings();
     markDirty();
   }
+  function gemKey() { try { return localStorage.getItem('eve.gem_key') || ''; } catch (e) { return ''; } }
   function bindSettings() {
+    var gk = $('#gkSave');
+    if (gk) gk.onclick = function () {
+      var v = ($('#gkIn').value || '').trim();
+      if (!/^AIza[\w-]{20,}$/.test(v)) { toast('키 모양이 이상해요. AIza 로 시작하는 키를 붙여 넣어 주세요', 3500); return; }
+      try { localStorage.setItem('eve.gem_key', v); } catch (e) {}
+      toast('통화용 키를 넣었어요'); renderSettings();
+    };
+    var gd = $('#gkDel');
+    if (gd) gd.onclick = function () { try { localStorage.removeItem('eve.gem_key'); } catch (e) {} toast('지웠어요'); renderSettings(); };
     var body = $('#sBody');
     // 시작 화면 사진 (이 기기 localStorage · 1080px JPEG 로 줄여서)
     var spPaint = function () { var v = ''; try { v = localStorage.getItem('eve.splash') || ''; } catch (e) {} var el = $('#spPrev'); if (!el) return; el.style.backgroundImage = v ? 'url("' + v + '")' : ''; el.classList.toggle('def', !v); };
@@ -1052,7 +1065,7 @@
   }
   // 방 꾸미기(room.js)에서 쓰는 것들
   window.EveApp = {
-    toast: toast, err: handleErr, ask: ask, saveChat: saveChat, render: function () { renderChat(true); }, store: function () { return store; }, name: aiName,
+    toast: toast, err: handleErr, ask: ask, saveChat: saveChat, render: function () { renderChat(true); }, store: function () { return store; }, cfg: function () { return cfg; }, stamp: function () { return stamp(); }, name: aiName,
     ai: function (mode, inputs) { return requestAI(mode, inputs); }, busy: function (mode, key) { return busyWith(mode, key); },
     draft: function (t) { goTab('tabChat'); input.value = t; autosize(); input.focus(); toast('보낼 말을 채워 뒀어요. 고쳐서 보내도 돼요', 2500); }
   };
