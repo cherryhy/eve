@@ -209,7 +209,7 @@
           break;
         }
         if (r.status === 400 && /think/i.test(txt)) continue;       // 이 모델은 그 생각 설정을 모름 → 다른 설정으로
-        if (r.status === 400 && /api key/i.test(txt)) { var a = app(); a.toast && a.toast('통화용 구글 키가 맞지 않아요. 설정에서 확인해 주세요', 4000); return null; }
+        if (r.status === 401 || r.status === 403 || (r.status === 400 && /api key/i.test(txt))) { var a = app(); a.toast && a.toast('통화용 구글 키가 맞지 않아요. 설정에서 확인해 주세요', 4000); return null; }
         break;                                                         // 한도(429) · 모델 이름 틀림 → 다음 모델
       }
     }
