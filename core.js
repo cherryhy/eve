@@ -203,3 +203,25 @@
         runAI: runAI, fire: fire, reloadUntilChanged: reloadUntilChanged
     };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// 새 버전 자동 확인: 폰이 예전 화면을 기억하고 있어도, 올라간 새 버전이 있으면 알아서 새로 불러와요
+(function () {
+    if (typeof document === 'undefined' || typeof fetch === 'undefined') return;
+    function mine() { var m = Array.prototype.map.call(document.scripts, function (s) { return (s.src.match(/[?&]v=(\d+)/) || [])[1] || ''; }).filter(Boolean); return m.sort().pop() || ''; }
+    var busy = false;
+    async function check() {
+        if (busy || document.visibilityState !== 'visible') return;
+        var t = document.activeElement; if (t && /TEXTAREA|INPUT/.test(t.tagName) && t.value) return;   // 쓰는 중이면 나중에
+        busy = true;
+        try {
+            var h = await (await fetch(location.pathname + '?t=' + Date.now(), { cache: 'no-store' })).text();
+            var vs = (h.match(/[?&]v=(\d+)/g) || []).map(function (x) { return x.replace(/\D/g, ''); }).sort();
+            var cur = mine(), nv = vs.pop() || '';
+            var k = 'eve.reload_' + location.pathname;
+            if (cur && nv && nv > cur && sessionStorage.getItem(k) !== nv) { sessionStorage.setItem(k, nv); location.reload(); return; }
+        } catch (e) { }
+        busy = false;
+    }
+    setTimeout(check, 4000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(check, 1500); });
+})();
