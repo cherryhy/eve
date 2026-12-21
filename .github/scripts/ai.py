@@ -1032,7 +1032,7 @@ def make_nudge(store, cfg):
         return None
     at = stamp()
     rows = [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model, 'nudge': True} for b in limit_rare(store, cfg, bubbles(cfg, text))][:3]
-    first = next((r['text'] for r in rows if not PHOTO.fullmatch(r['text'])), '사진을 보냈어요')
+    first = push_text(rows)
     return {'chat': rows, 'push': {'title': C(cfg, 'ai_name'), 'body': clip(first, 90), 'tag': 'nudge'}}
 
 
@@ -1149,6 +1149,23 @@ def send_push(patch_file):
         except Exception as e:
             print('[알림 실패]', type(e).__name__)
     print(f'알림 보냄 {ok}/{len(subs)}')
+
+
+def push_text(rows):
+    """알림에 띄울 한 줄: 글자 말풍선이 있으면 그것, 없으면 실제로 보낸 것 이름"""
+    for r in rows:
+        if r.get('text') and not PHOTO.fullmatch(r['text']):
+            return r['text']
+    for r in rows:
+        if r.get('text') and PHOTO.fullmatch(r['text']):
+            return '사진을 보냈어요'
+        if r.get('stk'):
+            return '이모티콘을 보냈어요'
+        if r.get('sug'):
+            return '추억으로 남기자고 했어요'
+        if r.get('call'):
+            return '📞 통화했어요'
+    return '메시지를 보냈어요'
 
 
 # ---------------------------------------------------------------- SNS (이브 공계 · 비계 타임라인, sns/ 앱)
@@ -1520,9 +1537,9 @@ def main():
         mem = make_memory(store, cfg, force=True)
         patch = {'memory': mem} if mem else None
     if patch and C(cfg, 'push_replies') and not patch.get('push'):     # 답장·편지·답글 알림 (설정에서 켰을 때)
-        if patch.get('chat'):
-            first = next((r['text'] for r in patch['chat'] if r['text'] and not PHOTO.fullmatch(r['text'])), '이모티콘을 보냈어요' if any(r.get('stk') for r in patch['chat']) else '사진을 보냈어요')
-            patch['push'] = {'title': C(cfg, 'ai_name'), 'body': clip(first, 90), 'tag': 'chat'}
+        rows = [r for r in patch.get('chat') or [] if not (r.get('call') and r['call'].get('by') == 'me')]   # 내가 건 전화는 화면에서 보고 있으니 알림 없음
+        if rows:
+            patch['push'] = {'title': C(cfg, 'ai_name'), 'body': clip(push_text(rows), 90), 'tag': 'chat'}
         elif patch.get('letter'):
             patch['push'] = {'title': C(cfg, 'ai_name'), 'body': '편지가 도착했어요 ✉️', 'tag': 'letter'}
         elif patch.get('reply'):
