@@ -376,7 +376,7 @@
             var acct = owner === 'pub' || owner === 'priv' ? owner : (d.acct === 'pub' || d.acct === 'priv' ? d.acct : 'priv');
             var body = String(d.text || '').trim(); if (!body) return false;
             var item = { id: uid('r'), acct: acct, text: body.slice(0, 400), at: stamp() }, pid = p.id, like = owner === 'me' && !!d.like;
-            await save(function (dd) { dd.posts.forEach(function (q) { if (q.id === pid) { q.replies = q.replies || []; q.replies.push(item); if (like) q.ai_liked = true; } }); }, 'SNS 답글 (폰)');
+            await save(function (dd) { dd.posts.forEach(function (q) { if (q.id === pid && pendingFor(q)) { q.replies = q.replies || []; q.replies.push(item); if (like) q.ai_liked = true; } }); }, 'SNS 답글 (폰)');
             done++; redraw();
         }
         return true;
@@ -449,7 +449,13 @@
             replying = false; return true;
         } catch (e) { replying = false; fail(e, '댓글'); return false; }
     }
-    function scheduleReply() { clearTimeout(replyTimer); replyTimer = setTimeout(runReply, 2500); }
+    var netAt = 0;
+    function safetyNet() {                       // 앱이 닫혀서 폰에서 답이 끊겨도, 서버가 1~2분 뒤 이어서 답하게
+        if (Date.now() - netAt < 60000) return;
+        netAt = Date.now();
+        Core.fire('snsnet.yml', {}).catch(function () { });
+    }
+    function scheduleReply() { clearTimeout(replyTimer); replyTimer = setTimeout(runReply, 2500); if (Gem.key()) safetyNet(); }
     async function runReply() {
         if (replyBusy) { scheduleReply(); return; }
         replyBusy = true; redraw();
@@ -603,7 +609,12 @@
             if (fresh.length) toast(prof(fresh[0].acct).name + '님이 새 글을 올렸어요');
         } catch (e) { }
     }
-    setInterval(poll, 45000);
+    var lastPoll = 0;
+    setInterval(function () {                    // 답 기다리는 중엔 15초마다, 평소엔 45초마다
+        var waiting = sns.posts.some(pendingFor);
+        if (Date.now() - lastPoll < (waiting ? 14000 : 44000)) return;
+        lastPoll = Date.now(); poll();
+    }, 5000);
     // 앱을 열었는데 이브가 한동안 조용했으면, 가끔 알아서 혼잣말하라고 살짝 깨우기 (서버에서 하루 횟수·간격·확률로 다시 걸러요)
     function ping() {
         try {
@@ -618,7 +629,8 @@
         } catch (e) { }
     }
     document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && !$('#main').hidden && !genBusy && !replyBusy && !typing()) loadAll(true).then(ping);
+        if (document.visibilityState === 'visible' && !$('#main').hidden && !genBusy && !replyBusy && !typing())
+            loadAll(true).then(function () { ping(); if (Gem.key() && sns.posts.some(pendingFor)) scheduleReply(); });   // 앱 닫혀서 끊긴 답 이어서
     });
     if (!Core.token() || !Core.keyText()) showWizard();
     else { $('#main').hidden = false; loadAll().then(ping); }

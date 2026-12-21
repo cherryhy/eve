@@ -1455,6 +1455,9 @@ def sns_apply(sns, patch):
         p = byid.get(r['post'])
         if p is not None:
             reps = p.setdefault('replies', [])
+            last_me = max([x.get('at', '') for x in reps if x.get('acct') == 'me'] or [p.get('at', '') if p.get('acct') == 'me' else ''])
+            if any(x.get('acct') != 'me' and x.get('at', '') >= last_me for x in reps):
+                continue                         # 폰에서 이미 답함 — 두 번 달지 않기
             if r['item']['id'] not in {x.get('id') for x in reps}:
                 reps.append(r['item'])
     for pid in patch.get('likes') or []:
