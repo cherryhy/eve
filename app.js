@@ -744,6 +744,7 @@
         return '<div class="log"><small>' + esc(x.at ? shortDay(x.at) + ' ' + hm(x.at) : '') + '</small>' + esc(x.summary) + '</div>';
       }).join('') + '</details>' : '') + '</div>';
     h += '<div class="sec"><h3>보관함</h3><p class="desc">지난달까지의 대화는 달마다 따로 보관돼요.</p><button class="btn sub" id="arcOpen">보관함 열기</button></div>';
+    h += '<div class="sec"><h3>이브 SNS</h3><p class="desc">이브의 공계·비계 타임라인이에요. 열어서 사파리 공유 → 홈 화면에 추가하면 따로 앱이 돼요.</p><a class="btn sub" href="sns/" style="display:block;text-align:center;text-decoration:none">이브 SNS 열기</a></div>';
     h += '<div class="sec" id="secDevice"><h3>이 기기</h3>' +
       '<div class="note">저장소: <b>' + esc(repo) + '</b><br><a href="https://github.com/' + esc(repo) + '/actions" target="_blank" rel="noopener">Actions 기록 열기</a> (답장이 안 올 때 확인)</div>' +
       '<div class="field"><label>GitHub 토큰 ' + (token ? '(들어 있음)' : '<span class="warn">(없음)</span>') + '</label><div class="two"><input type="password" id="tkIn" placeholder="새 토큰 붙여 넣기" style="flex:2"><button class="mini" id="tkSave">바꾸기</button></div></div>' +

@@ -689,7 +689,7 @@ def make_chat(store, cfg):
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}이(가) 메시지를 보냈어. 이어서 답장해.\n\n") +
               f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
               f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n" +
-              gap_note(store, cfg, pending[0]['at']) + status_note() + memories_note() + qa_note(cfg) + pet_note() + room_note() +
+              gap_note(store, cfg, pending[0]['at']) + status_note() + memories_note() + qa_note(cfg) + pet_note() + room_note() + sns_note(cfg) +
               f"# 대화 (마지막이 방금 온 메시지)\n{history(store, cfg)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n" +
@@ -1019,7 +1019,7 @@ def make_nudge(store, cfg):
                        f"{u}은(는) 아직 아무 말이 없어. 네가 먼저 메신저로 연락해.\n") +
               ("- 마지막 메시지가 네 쪽이었어. 답이 없었던 걸 너답게 자연스럽게 의식해도 좋아.\n" if mine_last else '') +
               "- 지금 시각, 기억, 최근 대화를 보고 자연스러운 이유로 연락해 (안부, 하던 얘기 이어 가기, 보고 싶다는 말, 지금 뭐 하는지 등).\n\n"
-              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + qa_note(cfg) + pet_note() + room_note() +
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + qa_note(cfg) + pet_note() + room_note() + sns_note(cfg) +
               f"# 최근 대화\n{history(store, cfg, n=20, days=2)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"
@@ -1151,6 +1151,231 @@ def send_push(patch_file):
     print(f'알림 보냄 {ok}/{len(subs)}')
 
 
+# ---------------------------------------------------------------- SNS (이브 공계 · 비계 타임라인, sns/ 앱)
+SNS = 'data/sns.json'
+SNS_STYLE = {
+    'pub': '공식 계정. 보는 눈이 많아서 짧고 건조한 공지 톤, 마침표로 끝나는 말. 일정·임무 관련 근황이나 짧은 감사 정도. 사생활과 연애는 절대 드러내지 않음.',
+    'priv': '비공개 계정. 맞팔인 가까운 사람만 봄. 여전히 무뚝뚝하지만 솔직한 혼잣말, 피곤함, 속마음, {user} 생각이 새어 나옴. 짧고 즉흥적.',
+}
+SNS_SCENES = {'night': '밤 도시 야경', 'garden': '밤 정원', 'alley': '골목길', 'harbor': '밤바다 항구', 'rooftop': '옥상', 'river': '강변',
+              'park': '눈 덮인 공원', 'food': '음식', 'rain': '비 오는 창밖', 'snow': '눈 내리는 풍경', 'sofa': '집 소파'}
+SNS_AUTO_PER_DAY = 2
+
+
+def sns_load():
+    d = load(SNS, None) or {}
+    d.setdefault('posts', [])
+    return d
+
+
+def sns_prof(cfg, acct):
+    s = (cfg.get('sns') or {}).get(acct) or {}
+    a, u = C(cfg, 'ai_name'), C(cfg, 'user_name')
+    dflt = {'pub': (a, '@official'), 'priv': (a, '@private'), 'me': (u, '@me')}[acct]
+    return {'name': str(s.get('name') or dflt[0]), 'handle': str(s.get('handle') or dflt[1]), 'bio': str(s.get('bio') or '')}
+
+
+def sns_who(cfg, acct):
+    p = sns_prof(cfg, acct)
+    label = {'pub': '공계', 'priv': '비계', 'me': C(cfg, 'user_name') + '의 계정'}[acct]
+    return f"{p['name']}({p['handle']}, {label})"
+
+
+def sns_system(cfg):
+    st = cfg.get('sns') or {}
+    return system_prompt(cfg) + '\n\n' + names(cfg,
+        'SNS 상황\n- {ai}은(는) 트위터 같은 SNS에 계정이 두 개 있어. {user}와(과)는 두 계정 다 맞팔이야.\n'
+        f"- 공계 {sns_who(cfg, 'pub')}: " + (st.get('style_pub') or SNS_STYLE['pub']) + '\n'
+        f"- 비계 {sns_who(cfg, 'priv')}: " + (st.get('style_priv') or SNS_STYLE['priv']) + '\n'
+        '- {user}의 계정: ' + sns_who(cfg, 'me') + '\n'
+        '- 행동 묘사(*…*)는 쓰지 말고 실제로 올릴 글만 써. 해시태그·이모지는 계정 분위기에 맞게 아주 가끔.')
+
+
+def sns_timeline(cfg, sns, n=15):
+    out = []
+    for p in sorted(sns['posts'], key=lambda x: x['at'])[-n:]:
+        out.append(f"[{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {p.get('text') or ''}" + (' (사진)' if p.get('scene') else ''))
+        for r in (p.get('replies') or [])[-4:]:
+            out.append(f"    ↳ {sns_who(cfg, r['acct'])}: {r.get('text') or ''}")
+    return '\n'.join(out) or '(아직 글 없음)'
+
+
+def sns_note(cfg):                               # 메신저 답장·선톡에 넣는 최근 SNS 사정
+    sns = sns_load()
+    cut = (now() - timedelta(days=2)).isoformat(timespec='seconds')
+    rec = [p for p in sns['posts'] if p['at'] >= cut or any(r['at'] >= cut for r in p.get('replies') or [])]
+    if not rec:
+        return ''
+    u = C(cfg, 'user_name')
+    out = []
+    for p in sorted(rec, key=lambda x: x['at'])[-6:]:
+        out.append(f"- [{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {clip(p.get('text'), 120)}"
+                   + (' (네가 좋아요 누름)' if p.get('ai_liked') else '') + (f' ({u}이(가) 좋아요 누름)' if p.get('liked') and p['acct'] != 'me' else ''))
+        for r in (p.get('replies') or [])[-2:]:
+            out.append(f"    ↳ {sns_who(cfg, r['acct'])}: {clip(r.get('text'), 80)}")
+    return fix_josa(f"# 최근 SNS (공계·비계·{u}의 계정)\n" + '\n'.join(out) +
+                    f"\n- 대화 흐름에 맞을 때만 가끔 자연스럽게 언급해 (예: {u}이(가) 비계 글을 봤는지, {u}이(가) 올린 글 얘기). 억지로 꺼내지는 마.\n\n")
+
+
+def parse_json(text):
+    t = re.sub(r'^```(?:json)?\s*|\s*```$', '', text.strip())
+    m = re.search(r'[\[{][\s\S]*[\]}]', t)
+    try:
+        return json.loads(m.group(0) if m else t)
+    except Exception:
+        return None
+
+
+def make_sns(store, cfg, sns, auto=False):
+    t = now()
+    u = C(cfg, 'user_name')
+    late = t.hour >= 23 or t.hour < 4
+    want = ('공계 글은 거의 쓰지 말고(0개, 정말 알릴 일이 있으면 1개), 비계 글 1개.' if auto else '공계 글 0~1개, 비계 글 1~3개.') + \
+           (' 지금은 늦은 밤이라 비계 쪽이 어울려.' if late else '')
+    prompt = (f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}.\n"
+              f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + pet_note() +
+              fix_josa(f"# 최근 {u}와(과)의 메신저 대화 (참고만. 대화 내용을 그대로 옮기지 말 것)\n{history(store, cfg, n=20, days=2)}\n\n") +
+              f"# 지금까지 타임라인 (마지막이 최신)\n{sns_timeline(cfg, sns)}\n\n"
+              f"# 할 일\n지금 시점에 새로 올릴 글을 써. {want} 앞의 글과 겹치지 않게, 요즘 상황과 감정이 묻어나게.\n"
+              "- 한 글은 280자 이내. 비계는 더 짧고 즉흥적이어도 좋아.\n"
+              "- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0~5.\n"
+              "- 사진을 같이 올릴 만하면 scene에 하나 골라 (아니면 빈 문자열, 사진은 가끔만): "
+              + ', '.join(f'{k}={v}' for k, v in SNS_SCENES.items()) + '\n'
+              '- JSON만 출력: {"posts":[{"acct":"pub 또는 priv","text":"글","likes":123,"scene":""}]}')
+    try:
+        text, model = gemini(models(cfg, 'light'), sns_system(cfg), fix_josa(prompt), temperature=float(C(cfg, 'temperature')),
+                             think_level=think(cfg, 'chat'))
+    except SystemExit as e:
+        if auto:
+            print('[SNS 건너뜀]', str(e).split('\n')[0])
+            return None
+        raise
+    data = parse_json(text) or {}
+    raw = (data.get('posts') if isinstance(data, dict) else data) or []
+    if auto:
+        raw = [p for p in raw if isinstance(p, dict)][:1]
+    posts = []
+    for i, p in enumerate(raw):
+        if not isinstance(p, dict) or p.get('acct') not in ('pub', 'priv') or not str(p.get('text') or '').strip():
+            continue
+        try:
+            likes = max(0, int(p.get('likes') or 0))
+        except (TypeError, ValueError):
+            likes = 0
+        at = (t - timedelta(minutes=7 * (len(raw) - 1 - i))).isoformat(timespec='seconds')
+        it = {'id': new_id('p'), 'acct': p['acct'], 'text': str(p['text']).strip()[:600], 'at': at, 'likes': likes, 'replies': [], 'model': model}
+        if p.get('scene') in SNS_SCENES:
+            it['scene'] = p['scene']
+        if auto:
+            it['auto'] = True
+        posts.append(it)
+    if not posts:
+        if auto:
+            print('SNS 글을 못 만들었어요 (자동이라 넘어감).')
+            return None
+        sys.exit('SNS 글을 만들지 못했어요. 다시 시도해 주세요.')
+    return {'posts': posts}
+
+
+def sns_jobs(sns):
+    jobs = []
+    for p in sns['posts']:
+        reps = p.get('replies') or []
+        last_ai = max([r['at'] for r in reps if r['acct'] != 'me'] or [''])
+        mine = [r for r in reps if r['acct'] == 'me' and r['at'] > last_ai]
+        if mine or (p['acct'] == 'me' and not last_ai):
+            jobs.append(p)
+    return jobs
+
+
+def make_sns_reply(store, cfg, sns, quiet=False):
+    jobs = sns_jobs(sns)
+    if not jobs:
+        print('답할 댓글이 없어요.')
+        return None
+    u = C(cfg, 'user_name')
+    out = {'replies': [], 'likes': []}
+    for p in jobs[-5:]:
+        thread = '\n'.join(f"    ↳ {sns_who(cfg, r['acct'])}: {r.get('text') or ''}" for r in p.get('replies') or [])
+        owner = p['acct']
+        rule = (f"이 글은 {u}이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해."
+                if owner == 'me' else
+                f"이 글은 네 {'공계' if owner == 'pub' else '비계'} 글이고, {u}이(가) 댓글을 달았어. 같은 계정({owner})으로 답글을 달아.")
+        prompt = (f"# 기억\n{memory(store)}\n\n# 최근 메신저 대화 (참고)\n{history(store, cfg, n=12, days=2)}\n\n"
+                  f"# 글\n{sns_who(cfg, owner)}: {p.get('text') or ''}\n{thread}\n\n"
+                  f"# 할 일\n{rule}\n- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n"
+                  '- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}')
+        try:
+            text, model = gemini(models(cfg, 'light'), sns_system(cfg), fix_josa(prompt),
+                                 temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
+        except SystemExit as e:
+            if out['replies'] or quiet:
+                print('[SNS 답글 멈춤]', str(e).split('\n')[0])
+                break
+            raise
+        d = parse_json(text) or {}
+        if not isinstance(d, dict):
+            d = {'text': text}
+        acct = owner if owner in ('pub', 'priv') else (d.get('acct') if d.get('acct') in ('pub', 'priv') else 'priv')
+        body = str(d.get('text') or '').strip() or clean(text)
+        if body:
+            out['replies'].append({'post': p['id'], 'item': {'id': new_id('r'), 'acct': acct, 'text': body[:400], 'at': stamp()}})
+        if owner == 'me' and d.get('like'):
+            out['likes'].append(p['id'])
+    return out if out['replies'] or out['likes'] else None
+
+
+def sns_auto(store, cfg):                        # 매시간 실행 때: 밀린 댓글 답 + 하루 두 번쯤 알아서 글 올리기
+    if (cfg.get('sns') or {}).get('auto') in (False, 'off'):
+        return None
+    sns = sns_load()
+    t = now()
+    late = [p for p in sns_jobs(sns)]
+    if late:
+        try:
+            old = (t - datetime.fromisoformat(max(r['at'] for p in late for r in (p.get('replies') or [p]) if r.get('acct') == 'me'))).total_seconds()
+        except ValueError:
+            old = 0
+        if old > 900:                            # 앱이 꺼져서 못 단 답글
+            print('밀린 SNS 댓글에 답해요.')
+            return make_sns_reply(store, cfg, sns, quiet=True)
+    if 4 <= t.hour < 9:
+        return None
+    day = t.strftime('%Y-%m-%d')
+    mine = [p for p in sns['posts'] if p['acct'] in ('pub', 'priv')]
+    if sum(1 for p in mine if p.get('auto') and p['at'][:10] == day) >= SNS_AUTO_PER_DAY:
+        return None
+    try:
+        gap = (t - datetime.fromisoformat(max(p['at'] for p in mine))).total_seconds() / 3600 if mine else 99
+    except ValueError:
+        gap = 99
+    if gap < 5 or random.random() > (0.5 if (t.hour >= 22 or t.hour < 2) else 0.25):
+        print(f'SNS 자동 글: 이번엔 안 올림 (마지막 글 {gap:.1f}시간 전)')
+        return None
+    print('SNS 자동 글 올려요.')
+    return make_sns(store, cfg, sns, auto=True)
+
+
+def sns_apply(sns, patch):
+    ids = {p['id'] for p in sns['posts']}
+    for p in patch.get('posts') or []:
+        if p['id'] not in ids:
+            sns['posts'].append(p)
+    byid = {p['id']: p for p in sns['posts']}
+    for r in patch.get('replies') or []:
+        p = byid.get(r['post'])
+        if p is not None:
+            reps = p.setdefault('replies', [])
+            if r['item']['id'] not in {x.get('id') for x in reps}:
+                reps.append(r['item'])
+    for pid in patch.get('likes') or []:
+        if pid in byid:
+            byid[pid]['ai_liked'] = True
+    sns['posts'] = sorted(sns['posts'], key=lambda p: p['at'])[-500:]
+    sns['updated_at'] = stamp()
+    return sns
+
+
 # ---------------------------------------------------------------- 결과 덧붙이기
 def archive(chat):
     month = now().strftime('%Y-%m')
@@ -1209,7 +1434,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'wait', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'sns', 'sns_reply', 'wait', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -1243,7 +1468,9 @@ def main():
             q = load(QAF, None)
             if q:
                 write(QAF, apply_qa(q, patch['qa']))
-        if any(k not in ('album', 'qa', 'push', 'petdiary') for k in patch):
+        if patch.get('sns'):
+            write(SNS, sns_apply(sns_load(), patch['sns']))
+        if any(k not in ('album', 'qa', 'push', 'petdiary', 'sns') for k in patch):
             write(STORE, apply(load_store(), patch))
         print('저장했어요.')
         return
@@ -1267,10 +1494,22 @@ def main():
         diary = make_pet_diary(cfg)              # 밤 9시 뒤 하루 한 번: 아기 일기
         if diary:
             patch = dict(patch or {}, petdiary=diary)
+        sp = sns_auto(store, cfg)                # SNS: 밀린 댓글 답 · 가끔 알아서 글 올리기
+        if sp:
+            patch = dict(patch or {}, sns=sp)
+            if sp.get('posts') and not patch.get('push') and C(cfg, 'push_replies'):
+                p0 = sp['posts'][0]
+                patch['push'] = {'title': C(cfg, 'ai_name'), 'body': ('비계' if p0['acct'] == 'priv' else '공계') + ' 새 글: ' + clip(p0['text'], 70), 'tag': 'sns'}
     elif a.mode == 'album':
         patch = make_album(store, cfg, a.target)
     elif a.mode == 'call':
         patch = make_call_back(store, cfg, a.target)
+    elif a.mode == 'sns':
+        sp = make_sns(store, cfg, sns_load())
+        patch = {'sns': sp} if sp else None
+    elif a.mode == 'sns_reply':
+        sp = make_sns_reply(store, cfg, sns_load())
+        patch = {'sns': sp} if sp else None
     elif a.mode == 'qa':
         patch = make_qa(store, cfg, a.target or now().strftime('%Y-%m-%d'))
     else:
