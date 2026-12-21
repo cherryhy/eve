@@ -176,19 +176,31 @@
         html += '<button class="quickrep" data-qr="' + esc(p.id) + '">' + ava('me') + '<span>답글 달기…</span></button>';
         return html + '</div></article>';
     }
-    function pic(p) { return p.scene && window.Scenes ? '<div class="pic">' + Scenes.svg(p.scene) + '</div>' : ''; }
+    function pic(p) {
+        if (p.img) return '<div class="pic photo"><img data-img="' + esc(p.img) + '" alt="사진"></div>';
+        return p.scene && window.Scenes ? '<div class="pic">' + Scenes.svg(p.scene) + '</div>' : '';
+    }
+    function hydrate(box) {                      // 암호화된 사진 풀어서 띄우기
+        $$('img[data-img]', box).forEach(function (im) {
+            var path = im.getAttribute('data-img'); im.removeAttribute('data-img');
+            Core.imageURL(path).then(function (u) { if (u) im.src = u; }).catch(function () { });
+        });
+    }
     function renderFeed() {
         var box = $('#feed');
         var list = sns.posts.filter(function (p) { return filter === 'all' || p.acct === filter; }).slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; });
-        var html = '<div class="newbar"><button class="newbtn" id="newBtn"' + (genBusy ? ' disabled' : '') + '>' + (genBusy ? '✨ 새 글 쓰는 중… (1분쯤)' : '✨ 새 글 불러오기') + '</button></div>';
+        var wait = Gem.key() ? '(몇 초)' : '(1분쯤)';
+        var html = '<div class="newbar">' + (genBusy ? '<button class="newbtn" disabled>✨ ' + (genBusy === 'pub' ? '공계' : '비계') + ' 새 글 쓰는 중… ' + wait + '</button>' :
+            '<button class="newbtn" data-gen="pub">📢 공계 새 글</button><button class="newbtn priv" data-gen="priv">' + I.lock + ' 비계 새 글</button>') + '</div>';
         html += list.length ? list.map(function (p) { return postHTML(p); }).join('') :
-            '<div class="empty">' + (filter === 'me' ? '아직 내가 쓴 글이 없어요.<br>오른쪽 아래 ＋로 써 보세요.' : '아직 글이 없어요.<br>위의 <b>새 글 불러오기</b>를 눌러 보세요.') + '</div>';
+            '<div class="empty">' + (filter === 'me' ? '아직 내가 쓴 글이 없어요.<br>오른쪽 아래 ＋로 써 보세요.' : '아직 글이 없어요.<br>위의 <b>공계 / 비계 새 글</b>을 눌러 보세요.') + '</div>';
         var y = box.scrollTop;
         box.innerHTML = html; box.scrollTop = y;
-        $('#newBtn').onclick = generate;
+        $$('[data-gen]', box).forEach(function (b) { b.onclick = function () { generate(b.getAttribute('data-gen')); }; });
         bindPosts(box);
     }
     function bindPosts(box) {
+        hydrate(box);
         $$('.post[data-id]', box).forEach(function (el) {
             var id = el.getAttribute('data-id');
             el.addEventListener('click', function (e) {
@@ -231,6 +243,7 @@
             var par = post(parentId), r = par && (par.replies || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
             return menu([
                 { label: '📋 복사', fn: function () { copy(r.text); } },
+                { label: '✏️ 수정', fn: function () { editText('댓글 수정', r.text, function (d, v) { var x = d.posts.filter(function (q) { return q.id === parentId; })[0]; (x && x.replies || []).forEach(function (y) { if (y.id === id) { y.text = v; y.edited = true; } }); }); } },
                 { label: '🗑 댓글 삭제', danger: true, fn: async function () {
                     if (!(await ask('이 댓글을 지울까요?', '삭제', true))) return;
                     try { await save(function (d) { var x = d.posts.filter(function (q) { return q.id === parentId; })[0]; if (x) x.replies = (x.replies || []).filter(function (y) { return y.id !== id; }); }, '댓글 삭제'); redraw(); }
@@ -241,6 +254,7 @@
         var p = post(id); if (!p) return;
         menu([
             { label: '📋 복사', fn: function () { copy(p.text); } },
+            { label: '✏️ 수정', fn: function () { editText('게시물 수정', p.text, function (d, v) { d.posts.forEach(function (q) { if (q.id === id) { q.text = v; q.edited = true; } }); }); } },
             { label: '🗑 게시물 삭제', danger: true, fn: async function () {
                 if (!(await ask('이 게시물을 지울까요?', '삭제', true))) return;
                 try { await save(function (d) { d.posts = d.posts.filter(function (q) { return q.id !== id; }); }, '게시물 삭제'); if (sheetStack.length) back(); else renderFeed(); }
@@ -249,13 +263,108 @@
         ]);
     }
 
+    function editText(title, text, apply) {
+        modal('<p><b>' + esc(title) + '</b></p><textarea id="edT" class="edt" maxlength="600"></textarea><div class="acts2"><button class="ghost" data-a="no">취소</button><button class="ghost" data-a="yes" style="color:var(--accent)">저장</button></div>', function (b) {
+            var t = $('#edT', b); t.value = text || ''; setTimeout(function () { t.focus(); }, 60);
+            b.onclick = async function (e) {
+                var a = e.target.getAttribute('data-a'); if (!a) return;
+                var v = t.value.trim(); closeModal();
+                if (a !== 'yes' || !v || v === text) return;
+                try { await save(function (d) { apply(d, v); }, '수정'); redraw(); toast('고쳤어요'); } catch (er) { fail(er, '수정'); }
+            };
+        });
+    }
+
+    // ------------------------------------------------------------ 폰에서 바로 AI (통화용 키가 있을 때) — 없으면 GitHub Actions
+    async function chatData() { try { var r = await Core.readJSON('data/chat.json', { chat: [] }); return r.data || { chat: [] }; } catch (e) { return { chat: [] }; } }
+    function whoLabel(acct) { var p = prof(acct); return p.name + '(' + p.handle + ', ' + { pub: '공계', priv: '비계', me: (cfg.user_name || '나') + '의 계정' }[acct] + ')'; }
+    function snsSystem(chat) {
+        var st = S();
+        return Gem.character(cfg, chat.chat) + '\n\n' + Gem.names(cfg,
+            'SNS 상황\n- {ai}은(는) 트위터 같은 SNS에 계정이 두 개 있어. {user}와(과)는 두 계정 다 맞팔이야.\n' +
+            '- 공계 ' + whoLabel('pub') + ': ' + (st.style_pub || STYLE.pub) + '\n' +
+            '- 비계 ' + whoLabel('priv') + ': ' + (st.style_priv || STYLE.priv) + '\n' +
+            '- {user}의 계정: ' + whoLabel('me') + '\n' +
+            '- 행동 묘사(*…*)는 쓰지 말고 실제로 올릴 글만 써. 해시태그·이모지는 계정 분위기에 맞게 아주 가끔.');
+    }
+    function chatLines(chat, n) {
+        var cut = Date.now() - 2 * 864e5, u = cfg.user_name || '나', a = cfg.ai_name || '이브';
+        var rows = (chat.chat || []).filter(function (r) { return Date.parse(r.at) >= cut; }).slice(-n);
+        if (!rows.length) rows = (chat.chat || []).slice(-6);
+        return rows.map(function (r) {
+            var t = r.call ? '(전화)' : r.stk ? '(이모티콘)' : r.sug ? '(추억 제안)' : r.img ? '(사진)' : String(r.text || '');
+            return '[' + String(r.at).slice(5, 16).replace('T', ' ') + '] ' + (r.from === 'me' ? u : a) + ': ' + t.slice(0, 200);
+        }).join('\n') || '(없음)';
+    }
+    function memo(chat) { return '# 기억\n' + ((chat.memory && chat.memory.summary) || '(아직 없음)') + '\n\n'; }
+    function timelineText() {
+        return sns.posts.slice().sort(function (a, b) { return a.at < b.at ? -1 : 1; }).slice(-15).map(function (p) {
+            return '[' + String(p.at).slice(5, 16).replace('T', ' ') + '] ' + whoLabel(p.acct) + ': ' + (p.text || '') + (p.scene || p.img ? ' (사진)' : '') +
+                (p.replies || []).slice(-4).map(function (r) { return '\n    ↳ ' + whoLabel(r.acct) + ': ' + (r.text || ''); }).join('');
+        }).join('\n') || '(아직 글 없음)';
+    }
+    var SCN = { night: '밤 도시 야경', garden: '밤 정원', alley: '골목길', harbor: '밤바다 항구', rooftop: '옥상', river: '강변', park: '눈 덮인 공원', food: '음식', rain: '비 오는 창밖', snow: '눈 내리는 풍경', sofa: '집 소파' };
+    function keyTrouble(r) { if (r && r.error === 'key') toast('통화용 구글 키가 맞지 않아요. 이브 앱 설정에서 확인해 주세요. 이번엔 느린 길로 할게요', 4500); }
+    async function fastGenerate(acct) {
+        if (!Gem.key()) return false;
+        var chat = await chatData(), u = cfg.user_name || '나';
+        var want = acct === 'pub' ? '공계 글만 1개 (공식 계정 말투).' : '비계 글만 1~2개.';
+        var prompt = '지금은 ' + Gem.when() + '.\n' + memo(chat) + (window.EveStatus ? '# 지금 너의 상태\n' + EveStatus().t + '\n\n' : '') +
+            Gem.josa('# 최근 ' + u + '와(과)의 메신저 대화 (참고만. 대화 내용을 그대로 옮기지 말 것)\n') + chatLines(chat, 20) + '\n\n' +
+            '# 지금까지 타임라인 (마지막이 최신)\n' + timelineText() + '\n\n' +
+            '# 할 일\n지금 시점에 새로 올릴 글을 써. ' + want + ' 앞의 글과 겹치지 않게, 요즘 상황과 감정이 묻어나게.\n' +
+            '- 한 글은 280자 이내. 비계는 더 짧고 즉흥적이어도 좋아.\n' +
+            '- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0~5.\n' +
+            '- 사진을 같이 올릴 만하면 scene에 하나 골라 (아니면 빈 문자열, 사진은 가끔만): ' + Object.keys(SCN).map(function (k) { return k + '=' + SCN[k]; }).join(', ') + '\n' +
+            '- JSON만 출력: {"posts":[{"text":"글","likes":123,"scene":""}]}';
+        var r = await Gem.call(cfg, snsSystem(chat), prompt, { json: true });
+        if (!r.text) { keyTrouble(r); return false; }
+        var d = Gem.json(r.text) || {}, raw = (Array.isArray(d) ? d : d.posts) || [], now = Date.now(), out = [];
+        raw.filter(function (p) { return p && String(p.text || '').trim(); }).slice(0, acct === 'pub' ? 1 : 2).forEach(function (p, i, arr) {
+            var it = { id: uid('p'), acct: acct, text: String(p.text).trim().slice(0, 600), at: stamp(new Date(now - 7 * 60000 * (arr.length - 1 - i))), likes: Math.max(0, parseInt(p.likes, 10) || 0), replies: [], model: r.model };
+            if (SCN[p.scene]) it.scene = p.scene;
+            out.push(it);
+        });
+        if (!out.length) return false;
+        await save(function (dd) { out.forEach(function (it) { dd.posts.push(it); }); }, 'SNS 새 글 (폰)');
+        return true;
+    }
+    async function fastReply() {
+        if (!Gem.key()) return false;
+        var jobs = sns.posts.filter(pendingFor).slice(-5); if (!jobs.length) return true;
+        var chat = await chatData(), u = cfg.user_name || '나', sys = snsSystem(chat), done = 0;
+        for (var i = 0; i < jobs.length; i++) {
+            var p = jobs[i], owner = p.acct, imgs = [];
+            if (p.img) { try { imgs = [{ mime: 'image/jpeg', data: await Gem.blobB64(await Core.imageURL(p.img)) }]; } catch (e) { } }
+            var thread = (p.replies || []).map(function (x) { return '    ↳ ' + whoLabel(x.acct) + ': ' + (x.text || ''); }).join('\n');
+            var rule = owner === 'me' ? Gem.josa('이 글은 ' + u + '이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해.')
+                : Gem.josa('이 글은 네 ' + (owner === 'pub' ? '공계' : '비계') + ' 글이고, ' + u + '이(가) 댓글을 달았어. 같은 계정(' + owner + ')으로 답글을 달아.');
+            var prompt = memo(chat) + '# 최근 메신저 대화 (참고)\n' + chatLines(chat, 12) + '\n\n# 글\n' + whoLabel(owner) + ': ' + (p.text || '') +
+                (imgs.length ? ' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' : '') + '\n' + thread + '\n\n' +
+                '# 할 일\n' + rule + '\n- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}';
+            var r = await Gem.call(cfg, sys, prompt, { json: true, images: imgs });
+            if (!r.text) { keyTrouble(r); return done > 0 && i === jobs.length; }
+            var d = Gem.json(r.text); if (!d || typeof d !== 'object') d = { text: r.text };
+            var acct = owner === 'pub' || owner === 'priv' ? owner : (d.acct === 'pub' || d.acct === 'priv' ? d.acct : 'priv');
+            var body = String(d.text || '').trim(); if (!body) return false;
+            var item = { id: uid('r'), acct: acct, text: body.slice(0, 400), at: stamp() }, pid = p.id, like = owner === 'me' && !!d.like;
+            await save(function (dd) { dd.posts.forEach(function (q) { if (q.id === pid) { q.replies = q.replies || []; q.replies.push(item); if (like) q.ai_liked = true; } }); }, 'SNS 답글 (폰)');
+            done++; redraw();
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------ 새 글 (AI)
-    async function generate() {
+    async function generate(acct) {
         if (genBusy) return;
-        genBusy = true; renderFeed();
+        acct = acct === 'pub' ? 'pub' : 'priv';
+        genBusy = acct; renderFeed();
         try {
+            var ok = false;
+            try { ok = await fastGenerate(acct); } catch (e) { ok = false; }
+            if (ok) { genBusy = false; redraw(); $('#feed').scrollTop = 0; toast('새 글이 올라왔어요'); return; }
             var old = sns.updated_at;
-            var r = await Core.runAI('sns');
+            var r = await Core.runAI('sns', { target: acct });
             if (r !== 'success') toast('새 글을 못 받았어요. 구글 AI가 바쁠 때가 많아요. 잠시 뒤 다시 눌러 주세요', 4500);
             else { sns = await Core.reloadUntilChanged(SNS, EMPTY(), old, 10); sns.posts = sns.posts || []; toast('새 글이 올라왔어요'); }
         } catch (e) { fail(e, '새 글'); }
@@ -317,6 +426,9 @@
         if (replyBusy) { scheduleReply(); return; }
         replyBusy = true; redraw();
         try {
+            var fok = false;
+            try { fok = await fastReply(); } catch (e) { fok = false; }
+            if (fok) { replyBusy = false; redraw(); return; }
             var old = sns.updated_at;
             var r = await Core.runAI('sns_reply');
             if (r !== 'success') toast('답글을 못 받았어요. 잠시 뒤 다시 댓글을 달아 보세요', 4000);
@@ -328,15 +440,25 @@
     // ------------------------------------------------------------ 글쓰기 (내 계정)
     $('#fab').onclick = function () {
         sheet('게시하기', function (body, foot) {
-            body.innerHTML = '<div class="compose">' + ava('me') + '<textarea id="ct" placeholder="무슨 일이 일어나고 있나요?" maxlength="280"></textarea></div><div class="count" id="cc">0 / 280</div>';
+            body.innerHTML = '<div class="compose">' + ava('me') + '<textarea id="ct" placeholder="무슨 일이 일어나고 있나요?" maxlength="280"></textarea></div>' +
+                '<div class="cpic" id="cp" hidden><img id="cpi" alt=""><button id="cpx" aria-label="사진 빼기">✕</button></div>' +
+                '<div class="ctools"><label class="addpic">🖼 사진<input type="file" accept="image/*" id="cf" hidden></label><span class="count" id="cc">0 / 280</span></div>';
             foot.innerHTML = '<div class="savebar"><button class="pill wide" id="cs" style="padding:12px" disabled>게시하기</button></div>';
-            var ta = $('#ct', body), bt = $('#cs', foot);
+            var ta = $('#ct', body), bt = $('#cs', foot), file = null;
             setTimeout(function () { ta.focus(); }, 80);
-            ta.oninput = function () { $('#cc', body).textContent = ta.value.length + ' / 280'; bt.disabled = !ta.value.trim(); };
+            var upd = function () { $('#cc', body).textContent = ta.value.length + ' / 280'; bt.disabled = !ta.value.trim() && !file; };
+            ta.oninput = upd;
+            $('#cf', body).onchange = function () { file = this.files[0] || null; if (file) { $('#cpi', body).src = URL.createObjectURL(file); $('#cp', body).hidden = false; } upd(); };
+            $('#cpx', body).onclick = function () { file = null; $('#cf', body).value = ''; $('#cp', body).hidden = true; upd(); };
             bt.onclick = async function () {
-                var text = ta.value.trim(); if (!text) return;
+                var text = ta.value.trim(); if (!text && !file) return;
                 bt.disabled = true;
                 var p = { id: uid('p'), acct: 'me', text: text, at: stamp(), likes: 0, replies: [] };
+                if (file) {
+                    bt.textContent = '사진 올리는 중…';
+                    try { p.img = (await Core.uploadImage(file, 'sns')).path; }
+                    catch (e) { bt.textContent = '게시하기'; bt.disabled = false; fail(e, '사진'); return; }
+                }
                 try { await save(function (d) { d.posts.push(p); }, '내 글'); sheetStack = []; drawSheet(); filter = 'all'; $$('#filters button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-f') === 'all'); }); renderFeed(); $('#feed').scrollTop = 0; toast('게시했어요'); scheduleReply(); }
                 catch (e) { bt.disabled = false; fail(e, '게시'); }
             };
