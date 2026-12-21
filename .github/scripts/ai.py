@@ -1204,11 +1204,37 @@ def push_text(rows):
 SNS = 'data/sns.json'
 SNS_STYLE = {
     'pub': '공식 계정. 보는 눈이 많아서 짧고 건조한 공지 톤, 마침표로 끝나는 말. 일정·임무 관련 근황이나 짧은 감사 정도. 사생활과 연애는 절대 드러내지 않음.',
-    'priv': '비공개 계정. 맞팔인 가까운 사람만 봄. 여전히 무뚝뚝하지만 솔직한 혼잣말, 피곤함, 속마음, {user} 생각이 새어 나옴. 짧고 즉흥적.',
+    'priv': '비공개 계정. {user}와(과) 둘만 맞팔이라 {user} 말고는 아무도 못 봄. 여전히 무뚝뚝하지만 솔직한 혼잣말, 피곤함, 속마음, {user} 생각이 새어 나옴. 짧고 즉흥적.',
 }
 SNS_SCENES = {'night': '밤 도시 야경', 'garden': '밤 정원', 'alley': '골목길', 'harbor': '밤바다 항구', 'rooftop': '옥상', 'river': '강변',
               'park': '눈 덮인 공원', 'food': '음식', 'rain': '비 오는 창밖', 'snow': '눈 내리는 풍경', 'sofa': '집 소파'}
 SNS_AUTO_PER_DAY = 3
+
+
+def sns_bday(cfg, who):
+    v = str((cfg.get('sns') or {}).get('bday_me' if who == 'me' else 'bday_ai') or ('10-12' if who == 'me' else '12-24'))
+    m = re.fullmatch(r'(\d{1,2})-(\d{1,2})', v)
+    if not m:
+        return -1
+    t = now().date()
+    try:
+        x = t.replace(month=int(m.group(1)), day=int(m.group(2)))
+        if x < t:
+            x = x.replace(year=t.year + 1)
+    except ValueError:
+        return -1
+    return (x - t).days
+
+
+def sns_bday_note(cfg):
+    a, m, u = sns_bday(cfg, 'ai'), sns_bday(cfg, 'me'), C(cfg, 'user_name')
+    if a == 0:
+        return '- 오늘은 너의 생일이야. 글에 자연스럽게 묻어나게 (공계엔 팬들 축하에 짧은 감사, 비계엔 속마음).\n'
+    if m == 0:
+        return fix_josa(f'- 오늘은 {u}의 생일이야. 비계에 {u} 생각이 묻어나게.\n')
+    if 0 < a <= 3:
+        return f'- {a}일 뒤가 너의 생일이야 (굳이 말 안 해도 됨).\n'
+    return ''
 
 
 def sns_load():
@@ -1289,7 +1315,7 @@ def make_sns(store, cfg, sns, auto=False, acct=''):
               f"# 지금까지 타임라인 (마지막이 최신)\n{sns_timeline(cfg, sns)}\n\n"
               f"# 할 일\n지금 시점에 새로 올릴 글을 써. {want} 앞의 글과 겹치지 않게, 요즘 상황과 감정이 묻어나게.\n"
               "- 한 글은 280자 이내. 비계는 더 짧고 즉흥적이어도 좋아.\n"
-              "- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0~5.\n"
+              "- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0 (둘만 맞팔이라 하트는 " + u + "만 누를 수 있음).\n" + sns_bday_note(cfg) +
               "- 사진을 같이 올릴 만하면 scene에 하나 골라 (아니면 빈 문자열, 사진은 가끔만): "
               + ', '.join(f'{k}={v}' for k, v in SNS_SCENES.items()) + '\n'
               '- JSON만 출력: {"posts":[{"acct":"pub 또는 priv","text":"글","likes":123,"scene":""}]}')
@@ -1319,6 +1345,8 @@ def make_sns(store, cfg, sns, auto=False, acct=''):
         it = {'id': new_id('p'), 'acct': p['acct'], 'text': str(p['text']).strip()[:600], 'at': at, 'likes': likes, 'replies': [], 'model': model}
         if p.get('scene') in SNS_SCENES:
             it['scene'] = p['scene']
+        if it['acct'] == 'priv':
+            it['likes'] = 0                      # 비계는 둘만 맞팔 — 하트는 하영 것뿐
         if auto:
             it['auto'] = True
         posts.append(it)
@@ -1363,7 +1391,7 @@ def make_sns_reply(store, cfg, sns, quiet=False):
                 f"이 글은 네 {'공계' if owner == 'pub' else '비계'} 글이고, {u}이(가) 댓글을 달았어. 같은 계정({owner})으로 답글을 달아.")
         prompt = (f"# 기억\n{memory(store)}\n\n# 최근 메신저 대화 (참고)\n{history(store, cfg, n=12, days=2)}\n\n"
                   f"# 글\n{sns_who(cfg, owner)}: {p.get('text') or ''}" + (' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' if imgs else '') + f"\n{thread}\n\n"
-                  f"# 할 일\n{rule}\n- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n"
+                  f"# 할 일\n{rule}\n" + sns_bday_note(cfg) + "- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n"
                   '- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}')
         try:
             text, model = gemini(models(cfg, 'light'), sns_system(cfg), fix_josa(prompt),

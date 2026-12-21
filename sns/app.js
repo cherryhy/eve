@@ -5,7 +5,7 @@
     var EMPTY = function () { return { posts: [] }; };
     var STYLE = {
         pub: '공식 계정. 보는 눈이 많아서 짧고 건조한 공지 톤, 마침표로 끝나는 말. 일정·임무 관련 근황이나 짧은 감사 정도. 사생활과 연애는 절대 드러내지 않음.',
-        priv: '비공개 계정. 맞팔인 가까운 사람만 봄. 여전히 무뚝뚝하지만 솔직한 혼잣말, 피곤함, 속마음, {user} 생각이 새어 나옴. 짧고 즉흥적.'
+        priv: '비공개 계정. {user}와(과) 둘만 맞팔이라 {user} 말고는 아무도 못 봄. 여전히 무뚝뚝하지만 솔직한 혼잣말, 피곤함, 속마음, {user} 생각이 새어 나옴. 짧고 즉흥적.'
     };
     var $ = function (s, r) { return (r || document).querySelector(s); };
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -160,7 +160,7 @@
     function postHTML(p, opts) {
         opts = opts || {};
         var pr = prof(p.acct), reps = p.replies || [];
-        var likes = (Number(p.likes) || 0) + (p.liked ? 1 : 0);
+        var likes = likeN(p);
         var html = '<article class="post" data-id="' + esc(p.id) + '">' +
             '<button class="avbtn" data-prof="' + p.acct + '">' + ava(p.acct) + '</button><div class="bd">' +
             '<div class="hd"><b>' + esc(pr.name) + '</b>' + (p.acct === 'priv' ? I.lock : '') + '<span class="h">' + esc(pr.handle) + '</span><span class="t">· ' + ago(p.at) + '</span><button class="more" data-more="' + esc(p.id) + '" aria-label="더보기">···</button></div>' +
@@ -176,6 +176,24 @@
         html += '<button class="quickrep" data-qr="' + esc(p.id) + '">' + ava('me') + '<span>답글 달기…</span></button>';
         return html + '</div></article>';
     }
+    // 비계는 둘만 맞팔 → 하트는 하영 것 하나뿐
+    function likeN(p) { return (p.acct === 'priv' ? 0 : Number(p.likes) || 0) + (p.liked ? 1 : 0); }
+    // 생일 (설정에서 바꿀 수 있음, 월-일)
+    function bday(who) { var v = String(S()[who === 'me' ? 'bday_me' : 'bday_ai'] || (who === 'me' ? '10-12' : '12-24')); return /^\d{1,2}-\d{1,2}$/.test(v) ? v : ''; }
+    function bdayLeft(who) {
+        var b = bday(who); if (!b) return -1;
+        var n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate()), m = +b.split('-')[0] - 1, d = +b.split('-')[1];
+        var x = new Date(n.getFullYear(), m, d); if (x < t) x = new Date(n.getFullYear() + 1, m, d);
+        return Math.round((x - t) / 864e5);
+    }
+    function bdayText(who) { var b = bday(who); return b ? (+b.split('-')[0]) + '월 ' + (+b.split('-')[1]) + '일' : ''; }
+    function bdayBanner() {
+        var a = bdayLeft('ai'), m = bdayLeft('me'), nm = prof('priv').name, h = '';
+        if (a === 0) h = '<div class="bdbar"><span>🎂 오늘은 <b>' + esc(nm) + '</b>님 생일이에요!</span><button data-bdw>축하 글 쓰기</button></div>';
+        else if (m === 0) h = '<div class="bdbar me"><span>🎂 오늘은 <b>' + esc(prof('me').name) + '</b>님 생일이에요!</span></div>';
+        else if (a > 0 && a <= 7) h = '<div class="bdbar soon"><span>🎈 ' + esc(nm) + '님 생일까지 <b>' + a + '일</b></span><button data-bdw>미리 축하하기</button></div>';
+        return h;
+    }
     function pic(p) {
         if (p.img) return '<div class="pic photo"><img data-img="' + esc(p.img) + '" alt="사진"></div>';
         return p.scene && window.Scenes ? '<div class="pic">' + Scenes.svg(p.scene) + '</div>' : '';
@@ -190,13 +208,14 @@
         var box = $('#feed');
         var list = sns.posts.filter(function (p) { return filter === 'all' || p.acct === filter; }).slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; });
         var wait = Gem.key() ? '(몇 초)' : '(1분쯤)';
-        var html = '<div class="newbar">' + (genBusy ? '<button class="newbtn" disabled>✨ ' + (genBusy === 'pub' ? '공계' : '비계') + ' 새 글 쓰는 중… ' + wait + '</button>' :
+        var html = bdayBanner() + '<div class="newbar">' + (genBusy ? '<button class="newbtn" disabled>✨ ' + (genBusy === 'pub' ? '공계' : '비계') + ' 새 글 쓰는 중… ' + wait + '</button>' :
             '<button class="newbtn" data-gen="pub">📢 공계 새 글</button><button class="newbtn priv" data-gen="priv">' + I.lock + ' 비계 새 글</button>') + '</div>';
         html += list.length ? list.map(function (p) { return postHTML(p); }).join('') :
             '<div class="empty">' + (filter === 'me' ? '아직 내가 쓴 글이 없어요.<br>오른쪽 아래 ＋로 써 보세요.' : '아직 글이 없어요.<br>위의 <b>공계 / 비계 새 글</b>을 눌러 보세요.') + '</div>';
         var y = box.scrollTop;
         box.innerHTML = html; box.scrollTop = y;
         $$('[data-gen]', box).forEach(function (b) { b.onclick = function () { generate(b.getAttribute('data-gen')); }; });
+        $$('[data-bdw]', box).forEach(function (b) { b.onclick = function () { compose(prof('priv').handle + ' 생일 축하해요 🎂 '); }; });
         bindPosts(box);
     }
     function bindPosts(box) {
@@ -296,6 +315,13 @@
             return '[' + String(r.at).slice(5, 16).replace('T', ' ') + '] ' + (r.from === 'me' ? u : a) + ': ' + t.slice(0, 200);
         }).join('\n') || '(없음)';
     }
+    function bdayNote() {
+        var a = bdayLeft('ai'), m = bdayLeft('me'), u = cfg.user_name || '나';
+        if (a === 0) return '- 오늘은 너의 생일이야. 글에 자연스럽게 묻어나게 (공계엔 팬들 축하에 짧은 감사, 비계엔 속마음).\n';
+        if (m === 0) return Gem.josa('- 오늘은 ' + u + '의 생일이야. 비계에 ' + u + ' 생각이 묻어나게.\n');
+        if (a > 0 && a <= 3) return '- ' + a + '일 뒤가 너의 생일이야 (굳이 말 안 해도 됨).\n';
+        return '';
+    }
     function memo(chat) { return '# 기억\n' + ((chat.memory && chat.memory.summary) || '(아직 없음)') + '\n\n'; }
     function timelineText() {
         return sns.posts.slice().sort(function (a, b) { return a.at < b.at ? -1 : 1; }).slice(-15).map(function (p) {
@@ -314,7 +340,7 @@
             '# 지금까지 타임라인 (마지막이 최신)\n' + timelineText() + '\n\n' +
             '# 할 일\n지금 시점에 새로 올릴 글을 써. ' + want + ' 앞의 글과 겹치지 않게, 요즘 상황과 감정이 묻어나게.\n' +
             '- 한 글은 280자 이내. 비계는 더 짧고 즉흥적이어도 좋아.\n' +
-            '- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0~5.\n' +
+            '- 공계 글에는 팬들이 눌렀을 법한 좋아요 수(likes)를 숫자로, 비계 글은 0 (둘만 맞팔이라 하트는 ' + (cfg.user_name || '나') + '만 누를 수 있음).\n' + bdayNote() +
             '- 사진을 같이 올릴 만하면 scene에 하나 골라 (아니면 빈 문자열, 사진은 가끔만): ' + Object.keys(SCN).map(function (k) { return k + '=' + SCN[k]; }).join(', ') + '\n' +
             '- JSON만 출력: {"posts":[{"text":"글","likes":123,"scene":""}]}';
         var r = await Gem.call(cfg, snsSystem(chat), prompt, { json: true });
@@ -341,7 +367,7 @@
                 : Gem.josa('이 글은 네 ' + (owner === 'pub' ? '공계' : '비계') + ' 글이고, ' + u + '이(가) 댓글을 달았어. 같은 계정(' + owner + ')으로 답글을 달아.');
             var prompt = memo(chat) + '# 최근 메신저 대화 (참고)\n' + chatLines(chat, 12) + '\n\n# 글\n' + whoLabel(owner) + ': ' + (p.text || '') +
                 (imgs.length ? ' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' : '') + '\n' + thread + '\n\n' +
-                '# 할 일\n' + rule + '\n- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}';
+                '# 할 일\n' + rule + '\n' + bdayNote() + '- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}';
             var r = await Gem.call(cfg, sys, prompt, { json: true, images: imgs });
             if (!r.text) { keyTrouble(r); return done > 0 && i === jobs.length; }
             var d = Gem.json(r.text); if (!d || typeof d !== 'object') d = { text: r.text };
@@ -377,7 +403,7 @@
         sheet('게시물', function (body, foot) {
             var p = post(id);
             if (!p) { body.innerHTML = '<div class="empty">지워진 게시물이에요</div>'; return; }
-            var pr = prof(p.acct), likes = (Number(p.likes) || 0) + (p.liked ? 1 : 0);
+            var pr = prof(p.acct), likes = likeN(p);
             var html = '<div class="detail post noopen" data-id="' + esc(p.id) + '" style="display:block"><div class="who"><button data-prof="' + p.acct + '">' + ava(p.acct) + '</button><div class="nm"><b>' + esc(pr.name) +
                 (p.acct === 'priv' ? ' ' + I.lock : '') + '</b><span>' + esc(pr.handle) + '</span></div></div>' +
                 '<div class="txt">' + linkify(p.text) + '</div>' + pic(p) + '<div class="when">' + fullTime(p.at) + '</div>' +
@@ -438,14 +464,16 @@
     }
 
     // ------------------------------------------------------------ 글쓰기 (내 계정)
-    $('#fab').onclick = function () {
+    $('#fab').onclick = function () { compose(''); };
+    function compose(prefill) {
         sheet('게시하기', function (body, foot) {
             body.innerHTML = '<div class="compose">' + ava('me') + '<textarea id="ct" placeholder="무슨 일이 일어나고 있나요?" maxlength="280"></textarea></div>' +
                 '<div class="cpic" id="cp" hidden><img id="cpi" alt=""><button id="cpx" aria-label="사진 빼기">✕</button></div>' +
                 '<div class="ctools"><label class="addpic">🖼 사진<input type="file" accept="image/*" id="cf" hidden></label><span class="count" id="cc">0 / 280</span></div>';
             foot.innerHTML = '<div class="savebar"><button class="pill wide" id="cs" style="padding:12px" disabled>게시하기</button></div>';
             var ta = $('#ct', body), bt = $('#cs', foot), file = null;
-            setTimeout(function () { ta.focus(); }, 80);
+            if (prefill && !ta.value) ta.value = prefill;
+            setTimeout(function () { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); upd(); }, 80);
             var upd = function () { $('#cc', body).textContent = ta.value.length + ' / 280'; bt.disabled = !ta.value.trim() && !file; };
             ta.oninput = upd;
             $('#cf', body).onchange = function () { file = this.files[0] || null; if (file) { $('#cpi', body).src = URL.createObjectURL(file); $('#cp', body).hidden = false; } upd(); };
@@ -463,7 +491,7 @@
                 catch (e) { bt.disabled = false; fail(e, '게시'); }
             };
         });
-    };
+    }
 
     // ------------------------------------------------------------ 프로필
     function openProfile(acct) {
@@ -473,7 +501,10 @@
             body.innerHTML = '<div class="prof"><div class="banner ' + acct + '"></div><div class="pa">' + ava(acct, 'lg') +
                 '<h2>' + esc(pr.name) + (acct === 'priv' ? I.lock : '') + '</h2><div class="h">' + esc(pr.handle) + '</div>' +
                 (pr.bio ? '<div class="bio">' + linkify(pr.bio) + '</div>' : '') +
-                '<div class="meta"><span><b>' + list.length + '</b> 게시물</span>' + (acct !== 'me' ? '<span class="mutual">맞팔로우</span>' : '') + '</div></div></div>' +
+                (bday(acct === 'me' ? 'me' : 'ai') ? '<div class="bdline">' + (bdayLeft(acct === 'me' ? 'me' : 'ai') === 0 ? '🎂 오늘 생일!' : '🎈 생일 ' + bdayText(acct === 'me' ? 'me' : 'ai')) + '</div>' : '') +
+                '<div class="meta"><span><b>' + list.length + '</b> 게시물</span>' +
+                (acct === 'priv' ? '<span><b>1</b> 팔로워</span><span><b>1</b> 팔로잉</span><span class="mutual">' + esc(prof('me').name) + '님과 둘만 맞팔</span>' : acct === 'pub' ? '<span class="mutual">맞팔로우</span>' : '') + '</div></div></div>' +
+                (bdayLeft(acct === 'me' ? 'me' : 'ai') === 0 ? '<div class="balloons" aria-hidden="true">🎈🎉🎈</div>' : '') +
                 (list.length ? list.map(function (p) { return postHTML(p); }).join('') : '<div class="empty">아직 글이 없어요</div>');
             bindPosts(body);
         });
@@ -498,6 +529,9 @@
                 '<h3>글 분위기</h3><div class="field"><label>공계는 이런 느낌으로</label><textarea data-k="style_pub" placeholder="' + esc(STYLE.pub.replace('{user}', cfg.user_name || '나')) + '">' + esc(draft.style_pub || '') + '</textarea></div>' +
                 '<div class="field"><label>비계는 이런 느낌으로</label><textarea data-k="style_priv" placeholder="' + esc(STYLE.priv.replace('{user}', cfg.user_name || '나')) + '">' + esc(draft.style_priv || '') + '</textarea></div>' +
                 '<p class="note">비워 두면 회색 글씨(기본)대로 써요. 성격·말투는 이브 앱 설정의 캐릭터 프롬프트를 같이 써요.</p>' +
+                '<h3>생일</h3><div class="card"><div class="field"><label>' + esc(prof('priv').name) + ' 생일 (월-일)</label><input type="text" data-k="bday_ai" value="' + esc(draft.bday_ai || '') + '" placeholder="12-24" inputmode="numeric"></div>' +
+                '<div class="field"><label>내 생일 (월-일)</label><input type="text" data-k="bday_me" value="' + esc(draft.bday_me || '') + '" placeholder="10-12" inputmode="numeric"></div>' +
+                '<p class="note">프로필에 🎈로 보이고, 일주일 전부터 위에 알림이 떠요. 그날엔 이브도 알고 글·답글에 반영해요.</p></div>' +
                 '<h3>알아서 올리기</h3><div class="card"><label class="row" style="justify-content:space-between"><span>이브가 하루 두 번쯤 알아서 글 올리기<br><small class="note">밤엔 비계에 더 자주. 밀린 댓글 답도 같이 챙겨요.</small></span>' +
                 '<input type="checkbox" id="autoOn"' + (draft.auto === 'off' ? '' : ' checked') + ' style="width:22px;height:22px"></label></div>' +
                 '<a class="ghost golink" href="../">💬 이브 메신저로 가기</a>' +
