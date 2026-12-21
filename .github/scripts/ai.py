@@ -1159,7 +1159,7 @@ SNS_STYLE = {
 }
 SNS_SCENES = {'night': '밤 도시 야경', 'garden': '밤 정원', 'alley': '골목길', 'harbor': '밤바다 항구', 'rooftop': '옥상', 'river': '강변',
               'park': '눈 덮인 공원', 'food': '음식', 'rain': '비 오는 창밖', 'snow': '눈 내리는 풍경', 'sofa': '집 소파'}
-SNS_AUTO_PER_DAY = 2
+SNS_AUTO_PER_DAY = 3
 
 
 def sns_load():
@@ -1230,7 +1230,7 @@ def make_sns(store, cfg, sns, auto=False):
     t = now()
     u = C(cfg, 'user_name')
     late = t.hour >= 23 or t.hour < 4
-    want = ('공계 글은 거의 쓰지 말고(0개, 정말 알릴 일이 있으면 1개), 비계 글 1개.' if auto else '공계 글 0~1개, 비계 글 1~3개.') + \
+    want = ('비계에 혼잣말 1개만 (누구에게 하는 말이 아니라 혼자 중얼거리듯, 지금 하는 일·기분·문득 든 생각, 한두 줄). 공계는 쓰지 마.' if auto else '공계 글 0~1개, 비계 글 1~3개.') + \
            (' 지금은 늦은 밤이라 비계 쪽이 어울려.' if late else '')
     prompt = (f"지금은 {date_label(t.strftime('%Y-%m-%d'))} {t.strftime('%H:%M')}.\n"
               f"# 기억\n{memory(store)}\n\n" + status_note() + memories_note() + pet_note() +
@@ -1253,7 +1253,7 @@ def make_sns(store, cfg, sns, auto=False):
     data = parse_json(text) or {}
     raw = (data.get('posts') if isinstance(data, dict) else data) or []
     if auto:
-        raw = [p for p in raw if isinstance(p, dict)][:1]
+        raw = [dict(p, acct='priv') for p in raw if isinstance(p, dict)][:1]
     posts = []
     for i, p in enumerate(raw):
         if not isinstance(p, dict) or p.get('acct') not in ('pub', 'priv') or not str(p.get('text') or '').strip():
@@ -1325,7 +1325,7 @@ def make_sns_reply(store, cfg, sns, quiet=False):
     return out if out['replies'] or out['likes'] else None
 
 
-def sns_auto(store, cfg):                        # 매시간 실행 때: 밀린 댓글 답 + 하루 두 번쯤 알아서 글 올리기
+def sns_auto(store, cfg, opened=False):         # 매시간(실제로는 GitHub 사정상 4~5시간마다) · 앱 열 때: 밀린 댓글 답 + 하루 두세 번 혼잣말
     if (cfg.get('sns') or {}).get('auto') in (False, 'off'):
         return None
     sns = sns_load()
@@ -1349,7 +1349,8 @@ def sns_auto(store, cfg):                        # 매시간 실행 때: 밀린 
         gap = (t - datetime.fromisoformat(max(p['at'] for p in mine))).total_seconds() / 3600 if mine else 99
     except ValueError:
         gap = 99
-    if gap < 5 or random.random() > (0.5 if (t.hour >= 22 or t.hour < 2) else 0.25):
+    chance = (0.85 if (t.hour >= 22 or t.hour < 2) else 0.6) if not opened else 0.5
+    if gap < 3.5 or random.random() > chance:
         print(f'SNS 자동 글: 이번엔 안 올림 (마지막 글 {gap:.1f}시간 전)')
         return None
     print('SNS 자동 글 올려요.')
@@ -1434,7 +1435,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'sns', 'sns_reply', 'wait', 'apply', 'push'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'nudge', 'album', 'qa', 'call', 'sns', 'sns_reply', 'sns_auto', 'wait', 'apply', 'push'])
     ap.add_argument('--target', default='')
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
@@ -1506,6 +1507,9 @@ def main():
         patch = make_call_back(store, cfg, a.target)
     elif a.mode == 'sns':
         sp = make_sns(store, cfg, sns_load())
+        patch = {'sns': sp} if sp else None
+    elif a.mode == 'sns_auto':                  # SNS 앱을 열 때 살짝 깨우기
+        sp = sns_auto(store, cfg, opened=True)
         patch = {'sns': sp} if sp else None
     elif a.mode == 'sns_reply':
         sp = make_sns_reply(store, cfg, sns_load())

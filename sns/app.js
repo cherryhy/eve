@@ -169,6 +169,11 @@
         html += '<div class="acts"><button data-open="' + esc(p.id) + '">' + I.reply + '<span>' + (reps.length || '') + '</span></button>' +
             '<button data-like="' + esc(p.id) + '" class="' + (p.liked ? 'liked' : '') + '">' + I.heart + '<span>' + (likes ? fmt(likes) : '') + '</span></button></div>';
         if (p.acct === 'me' && p.ai_liked) html += '<div class="liked-by">' + I.heart + '<span>' + esc(prof('priv').name) + '님이 좋아합니다</span></div>';
+        if (reps.length) {
+            var lr = reps[reps.length - 1];
+            html += '<div class="lastrep"><b>' + esc(prof(lr.acct).name) + '</b> ' + esc(String(lr.text || '').slice(0, 80)) + (reps.length > 1 ? ' <span class="more2">· 답글 ' + reps.length + '개</span>' : '') + '</div>';
+        }
+        html += '<button class="quickrep" data-qr="' + esc(p.id) + '">' + ava('me') + '<span>답글 달기…</span></button>';
         return html + '</div></article>';
     }
     function pic(p) { return p.scene && window.Scenes ? '<div class="pic">' + Scenes.svg(p.scene) + '</div>' : ''; }
@@ -187,7 +192,7 @@
         $$('.post[data-id]', box).forEach(function (el) {
             var id = el.getAttribute('data-id');
             el.addEventListener('click', function (e) {
-                if (e.target.closest('[data-like],[data-prof],[data-more],a')) return;
+                if (e.target.closest('[data-like],[data-prof],[data-more],[data-qr],[data-rto],a')) return;
                 if (el.classList.contains('noopen')) return;
                 openPost(id);
             });
@@ -197,6 +202,16 @@
             b.onclick = function (e) { e.stopPropagation(); var art = b.closest('.post'); postMenu(b.getAttribute('data-more'), art && art.getAttribute('data-parent')); };
         });
         $$('[data-like]', box).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); toggleLike(b.getAttribute('data-like')); }; });
+        $$('[data-qr]', box).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openPost(b.getAttribute('data-qr'), ''); }; });
+        $$('[data-rto]', box).forEach(function (b) {
+            b.onclick = function (e) {
+                e.stopPropagation();
+                var ta = $('#rt'); if (!ta) return;
+                var tag = b.getAttribute('data-rto') + ' ';
+                if (ta.value.indexOf(tag) !== 0) ta.value = tag + ta.value;
+                ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.oninput && ta.oninput();
+            };
+        });
         $$('[data-prof]', box).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openProfile(b.getAttribute('data-prof')); }; });
     }
     $$('#filters button').forEach(function (b) {
@@ -248,7 +263,8 @@
     }
 
     // ------------------------------------------------------------ 게시물 · 댓글
-    function openPost(id) {
+    function openPost(id, focusWith) {
+        var first = true;
         sheet('게시물', function (body, foot) {
             var p = post(id);
             if (!p) { body.innerHTML = '<div class="empty">지워진 게시물이에요</div>'; return; }
@@ -260,7 +276,9 @@
                 '<button data-like="' + esc(p.id) + '" class="' + (p.liked ? 'liked' : '') + '">' + I.heart + '<span>' + (likes ? fmt(likes) : '') + '</span></button></div>' +
                 (p.acct === 'me' && p.ai_liked ? '<div class="liked-by">' + I.heart + '<span>' + esc(prof('priv').name) + '님이 좋아합니다</span></div>' : '') + '</div>';
             html += (p.replies || []).map(function (r) {
-                return postHTML({ id: r.id, acct: r.acct, text: r.text, at: r.at }, { isReply: true }).replace('<article class="post"', '<article class="post noopen" data-parent="' + esc(p.id) + '"');
+                var h = postHTML({ id: r.id, acct: r.acct, text: r.text, at: r.at }, { isReply: true }).replace('<article class="post"', '<article class="post noopen" data-parent="' + esc(p.id) + '"');
+                if (r.acct !== 'me') h = h.replace(/<\/div><\/article>$/, '<button class="rto" data-rto="' + esc(prof(r.acct).handle) + '">답글</button></div></article>');
+                return h;
             }).join('');
             if (replyBusy && pendingFor(p)) html += '<div class="typing">' + esc(p.acct === 'me' ? prof('priv').name : pr.name) + '님이 답글을 쓰는 중…</div>';
             body.innerHTML = html;
@@ -268,6 +286,8 @@
             foot.innerHTML = '<div class="replybar"><textarea id="rt" rows="1" placeholder="답글 게시하기"></textarea><button class="pill" id="rs" disabled>답글</button></div>';
             var ta = $('#rt', foot), bt = $('#rs', foot);
             ta.oninput = function () { autoGrow(ta); bt.disabled = !ta.value.trim(); };
+            if (first && focusWith != null) { setTimeout(function () { ta.value = focusWith; ta.focus(); ta.oninput(); body.scrollTop = body.scrollHeight; }, 120); }
+            first = false;
             bt.onclick = function () {
                 var v = ta.value; if (!v.trim() || bt.disabled) return;
                 bt.disabled = true; ta.value = ''; autoGrow(ta);
@@ -400,9 +420,37 @@
     };
 
     // ------------------------------------------------------------ 시작
+    // 열어 둔 동안 새 글·답글 저절로 보이기 (새로고침 안 해도)
+    function typing() { var t = document.activeElement; return t && /TEXTAREA|INPUT/.test(t.tagName) && t.value; }
+    async function poll() {
+        if (document.visibilityState !== 'visible' || $('#main').hidden || genBusy || replyBusy || typing()) return;
+        try {
+            var r = await Core.readJSON(SNS, EMPTY()), d = r.data || EMPTY();
+            if (!d.updated_at || d.updated_at === sns.updated_at) return;
+            var had = {}; sns.posts.forEach(function (p) { had[p.id] = 1; });
+            var fresh = (d.posts || []).filter(function (p) { return !had[p.id] && p.acct !== 'me'; });
+            sns = d; sns.posts = sns.posts || [];
+            if (sheetStack.length) drawSheet(); else renderFeed();
+            if (fresh.length) toast(prof(fresh[0].acct).name + '님이 새 글을 올렸어요');
+        } catch (e) { }
+    }
+    setInterval(poll, 45000);
+    // 앱을 열었는데 이브가 한동안 조용했으면, 가끔 알아서 혼잣말하라고 살짝 깨우기 (서버에서 하루 횟수·간격·확률로 다시 걸러요)
+    function ping() {
+        try {
+            if ((cfg.sns || {}).auto === 'off') return;
+            var h = new Date().getHours(); if (h >= 4 && h < 9) return;
+            var last = 0; sns.posts.forEach(function (p) { if (p.acct !== 'me') last = Math.max(last, Date.parse(p.at) || 0); });
+            if (Date.now() - last < 4 * 3600e3) return;
+            var k = 'eve.sns_ping', lp = Number(localStorage.getItem(k) || 0);
+            if (Date.now() - lp < 2 * 3600e3) return;
+            localStorage.setItem(k, String(Date.now()));
+            Core.fire('ai.yml', { mode: 'sns_auto' }).catch(function () { });
+        } catch (e) { }
+    }
     document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && !$('#main').hidden && !genBusy && !replyBusy) loadAll(true);
+        if (document.visibilityState === 'visible' && !$('#main').hidden && !genBusy && !replyBusy && !typing()) loadAll(true).then(ping);
     });
     if (!Core.token() || !Core.keyText()) showWizard();
-    else { $('#main').hidden = false; loadAll(); }
+    else { $('#main').hidden = false; loadAll().then(ping); }
 })();
