@@ -278,7 +278,7 @@
     var group = function (a, b) { return a && b && a.from === b.from && a.at.slice(0, 16) === b.at.slice(0, 16); };
     var first = !group(prev, m), last = !group(m, next);
     var inner = '', parts = [];
-    var photo = !me && PHOTO_RE.exec((m.text || '').trim());
+    var photo = PHOTO_RE.exec((m.text || '').trim());                 // 이브든 하영이든 (사진: …) → 폴라로이드
     if (photo) parts.push(window.Scenes ? '<div class="photo pol">' + Scenes.svg(Scenes.pick(photo[1])) + '<span>' + esc(photo[1]) + '</span></div>'   // 이브가 보낸 '사진' → 폴라로이드
       : '<div class="photo"><i>📷</i><span>' + esc(photo[1]) + '</span></div>');
     else if (m.stk && window.Stickers) parts.push('<div class="stk">' + Stickers.svg(m.stk) + '</div>');   // 이모티콘

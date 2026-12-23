@@ -36,6 +36,7 @@
     function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function isTouch() { return window.matchMedia('(pointer: coarse)').matches; }
     var I = {
+        rt: '<svg class="rti" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4 9V7.5A2.5 2.5 0 0 1 6.5 5H17m0 0-3-3m3 3-3 3M20 15v1.5a2.5 2.5 0 0 1-2.5 2.5H7m0 0 3 3m-3-3 3-3"/></svg>',
         lock: '<svg class="lock" viewBox="0 0 24 24"><path fill="currentColor" d="M17.5 7H17v-.25A5 5 0 0 0 12 1.75a5 5 0 0 0-5 5V7h-.5A2.5 2.5 0 0 0 4 9.5v10A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5v-10A2.5 2.5 0 0 0 17.5 7ZM13 14.7V17h-2v-2.3a2 2 0 1 1 2 0ZM15 7H9v-.25a3 3 0 0 1 6 0Z"/></svg>',
         reply: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4.5 11a7.5 7.5 0 0 1 7.5-7.5h.5a7 7 0 0 1 7 7c0 4-3.3 7-7.4 7.4L7 21v-3.6A7.3 7.3 0 0 1 4.5 11Z"/></svg>',
         heart: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 20.3s-7.6-4.6-9-9.4C2 7.4 4.3 4.6 7.3 4.6c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3 0 5.3 2.8 4.3 6.3-1.4 4.8-9 9.4-9 9.4z"/></svg>'
@@ -157,6 +158,18 @@
     }
 
     // ------------------------------------------------------------ 타임라인
+    // '@rt @누구 내용' / 'RT @누구: 내용' → 리트윗한 글
+    var RT_RE = /^\s*(?:@rt|RT)\b\s*[:：]?\s*(?:(@[\w.]+)\s*[:：]?\s*)?([\s\S]*)$/i;
+    function rtOf(p) { var m = p && p.acct === 'me' && RT_RE.exec(String(p.text || '')); return m && m[2].trim() ? { by: m[1] || '', text: m[2].trim() } : null; }
+    function body(p) {
+        var r = rtOf(p);
+        if (!r) return '<div class="txt">' + linkify(p.text) + '</div>';
+        return '<div class="rtq"><div class="rth">' + I.rt + (r.by ? '<b>' + esc(r.by) + '</b>' : '<b>리트윗한 글</b>') + '</div><div class="txt">' + linkify(r.text) + '</div></div>';
+    }
+    function aiText(p) {
+        var r = rtOf(p);
+        return r ? Gem.josa('(리트윗: ' + (cfg.user_name || '나') + '이(가) ' + (r.by || '다른 사람') + '의 글을 퍼 옴. ' + (cfg.user_name || '나') + '이(가) 쓴 글이 아님) "' + r.text + '"') : (p.text || '');
+    }
     function postHTML(p, opts) {
         opts = opts || {};
         var pr = prof(p.acct), reps = p.replies || [];
@@ -164,7 +177,7 @@
         var html = '<article class="post" data-id="' + esc(p.id) + '">' +
             '<button class="avbtn" data-prof="' + p.acct + '">' + ava(p.acct) + '</button><div class="bd">' +
             '<div class="hd"><b>' + esc(pr.name) + '</b>' + (p.acct === 'priv' ? I.lock : '') + '<span class="h">' + esc(pr.handle) + '</span><span class="t">· ' + ago(p.at) + '</span><button class="more" data-more="' + esc(p.id) + '" aria-label="더보기">···</button></div>' +
-            '<div class="txt">' + linkify(p.text) + '</div>' + pic(p);
+            (rtOf(p) ? '<div class="rtby">' + I.rt + esc(prof('me').name) + '님이 리트윗함</div>' : '') + body(p) + pic(p);
         if (opts.isReply) return html + '</div></article>';
         html += '<div class="acts"><button data-open="' + esc(p.id) + '">' + I.reply + '<span>' + (reps.length || '') + '</span></button>' +
             '<button data-like="' + esc(p.id) + '" class="' + (p.liked ? 'liked' : '') + '">' + I.heart + '<span>' + (likes ? fmt(likes) : '') + '</span></button></div>';
@@ -327,7 +340,7 @@
     function memo(chat) { return '# 기억\n' + ((chat.memory && chat.memory.summary) || '(아직 없음)') + '\n\n'; }
     function timelineText() {
         return sns.posts.slice().sort(function (a, b) { return a.at < b.at ? -1 : 1; }).slice(-15).map(function (p) {
-            return '[' + String(p.at).slice(5, 16).replace('T', ' ') + '] ' + whoLabel(p.acct) + ': ' + (p.text || '') + (p.scene || p.img ? ' (사진)' : '') +
+            return '[' + String(p.at).slice(5, 16).replace('T', ' ') + '] ' + whoLabel(p.acct) + ': ' + aiText(p) + (p.scene || p.img ? ' (사진)' : '') +
                 (p.replies || []).slice(-4).map(function (r) { return '\n    ↳ ' + whoLabel(r.acct) + ': ' + (r.text || ''); }).join('');
         }).join('\n') || '(아직 글 없음)';
     }
@@ -365,9 +378,10 @@
             var p = jobs[i], owner = p.acct, imgs = [];
             if (p.img) { try { imgs = [{ mime: 'image/jpeg', data: await Gem.blobB64(await Core.imageURL(p.img)) }]; } catch (e) { } }
             var thread = (p.replies || []).map(function (x) { return '    ↳ ' + whoLabel(x.acct) + ': ' + (x.text || ''); }).join('\n');
-            var rule = owner === 'me' ? Gem.josa('이 글은 ' + u + '이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해.')
+            var rule = owner === 'me' && rtOf(p) ? Gem.josa('이 글은 ' + u + '이(가) 다른 사람 글을 리트윗(알티)한 거야. 왜 퍼 왔을지 생각하면서 그 글 내용에 대한 네 반응을 댓글로 달아 (보통은 비계). 좋아요도 누를지 정해.')
+                : owner === 'me' ? Gem.josa('이 글은 ' + u + '이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해.')
                 : Gem.josa('이 글은 네 ' + (owner === 'pub' ? '공계' : '비계') + ' 글이고, ' + u + '이(가) 댓글을 달았어. 같은 계정(' + owner + ')으로 답글을 달아.');
-            var prompt = memo(chat) + '# 최근 메신저 대화 (참고)\n' + chatLines(chat, 12) + '\n\n# 글\n' + whoLabel(owner) + ': ' + (p.text || '') +
+            var prompt = memo(chat) + '# 최근 메신저 대화 (참고)\n' + chatLines(chat, 12) + '\n\n# 글\n' + whoLabel(owner) + ': ' + aiText(p) +
                 (imgs.length ? ' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' : '') + '\n' + thread + '\n\n' +
                 '# 할 일\n' + rule + '\n' + bdayNote() + '- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}';
             var r = await Gem.call(cfg, sys, prompt, { json: true, images: imgs });
@@ -408,7 +422,7 @@
             var pr = prof(p.acct), likes = likeN(p);
             var html = '<div class="detail post noopen" data-id="' + esc(p.id) + '" style="display:block"><div class="who"><button data-prof="' + p.acct + '">' + ava(p.acct) + '</button><div class="nm"><b>' + esc(pr.name) +
                 (p.acct === 'priv' ? ' ' + I.lock : '') + '</b><span>' + esc(pr.handle) + '</span></div></div>' +
-                '<div class="txt">' + linkify(p.text) + '</div>' + pic(p) + '<div class="when">' + fullTime(p.at) + '</div>' +
+                body(p) + pic(p) + '<div class="when">' + fullTime(p.at) + '</div>' +
                 '<div class="acts"><button>' + I.reply + '<span>' + ((p.replies || []).length || '') + '</span></button>' +
                 '<button data-like="' + esc(p.id) + '" class="' + (p.liked ? 'liked' : '') + '">' + I.heart + '<span>' + (likes ? fmt(likes) : '') + '</span></button></div>' +
                 (p.acct === 'me' && p.ai_liked ? '<div class="liked-by">' + I.heart + '<span>' + esc(prof('priv').name) + '님이 좋아합니다</span></div>' : '') + '</div>';

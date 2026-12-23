@@ -346,6 +346,8 @@ def history(store, cfg, n=None, days=None):
             return t + f"(이모티콘: {STICKERS.get(r['stk'], ('', r['stk']))[1]})" + rx
         if r.get('img'):
             return t + f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip() + rx
+        if r['from'] == 'me' and PHOTO.search(r['text'] or ''):         # 하영이 글로 쓴 (사진: …) = 사진을 보낸 것
+            return t + PHOTO.sub(lambda m: f"[사진을 보냄 — 사진 속: {m.group(1).strip()}]", r['text']) + rx
         return t + r['text'] + rx
     return '\n'.join(line(r) for r in rows)
 
@@ -356,6 +358,11 @@ def memory(store):
 
 # ---------------------------------------------------------------- 답을 말풍선으로
 PHOTO = re.compile(r'\(\s*사진\s*[:：]\s*([^()]+?)\s*\)')
+def photo_in_rule(cfg):
+    u = C(cfg, 'user_name')
+    return fix_josa(f"\n- {u}이(가) 보낸 [사진을 보냄 — 사진 속: …]은 {u}이(가) 진짜로 찍어 보낸 사진이야. 괄호 안 설명을 사진에 찍힌 모습으로 보고, 사진을 직접 본 것처럼 반응해 (설명 글을 읽었다는 티 내지 말 것).")
+
+
 PHOTO_RULE = ('- 아주 가끔(대화 여러 번에 한 번 정도), 상황에 어울릴 때만 사진을 보낼 수 있어. '
               '그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. 괄호는 사진에만 써.')
 SENT_END = re.compile(r'(?<=[.!?…~])\s+(?=\S)')
@@ -696,7 +703,7 @@ def make_chat(store, cfg):
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n" +
               fix_josa(f"- {C(cfg, 'user_name')}이(가) 메시지를 여러 개로 나눠 보냈으면 전부 읽고 한꺼번에 답해.\n") +
-              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}")
+              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}" + photo_in_rule(cfg))
     if imgs:
         prompt += fix_josa(f'\n- {u}이(가) 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.')
     can_react = react_ok(store, cfg) and random.random() < 0.4      # 이번에 반응을 달지는 코드가 정함 (모델에 맡기면 거의 안 닮)
@@ -1025,7 +1032,7 @@ def make_nudge(store, cfg):
               f"# 최근 대화\n{history(store, cfg, n=20, days=2)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"
-              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}")
+              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}" + photo_in_rule(cfg))
     try:
         text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt,
                              temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
@@ -1237,6 +1244,19 @@ def sns_bday_note(cfg):
     return ''
 
 
+RT = re.compile(r'^\s*(?:@rt|RT)\b\s*[:：]?\s*(?:(@[\w.]+)\s*[:：]?\s*)?([\s\S]*)$', re.I)
+
+
+def sns_text(cfg, p):
+    """AI 에게 보여 줄 글 내용. 하영이 '@rt …' 로 쓴 글은 다른 사람 글을 리트윗한 것"""
+    t = str(p.get('text') or '')
+    m = RT.match(t) if p.get('acct') == 'me' else None
+    if m and m.group(2).strip():
+        by = m.group(1) or '다른 사람'
+        return fix_josa(f"(리트윗: {C(cfg, 'user_name')}이(가) {by}의 글을 퍼 옴. {C(cfg, 'user_name')}이(가) 쓴 글이 아님) \"{m.group(2).strip()}\"")
+    return t
+
+
 def sns_load():
     d = load(SNS, None) or {}
     d.setdefault('posts', [])
@@ -1269,7 +1289,7 @@ def sns_system(cfg):
 def sns_timeline(cfg, sns, n=15):
     out = []
     for p in sorted(sns['posts'], key=lambda x: x['at'])[-n:]:
-        out.append(f"[{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {p.get('text') or ''}" + (' (사진)' if p.get('scene') or p.get('img') else ''))
+        out.append(f"[{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {sns_text(cfg, p)}" + (' (사진)' if p.get('scene') or p.get('img') else ''))
         for r in (p.get('replies') or [])[-4:]:
             out.append(f"    ↳ {sns_who(cfg, r['acct'])}: {r.get('text') or ''}")
     return '\n'.join(out) or '(아직 글 없음)'
@@ -1284,7 +1304,7 @@ def sns_note(cfg):                               # 메신저 답장·선톡에 �
     u = C(cfg, 'user_name')
     out = []
     for p in sorted(rec, key=lambda x: x['at'])[-6:]:
-        out.append(f"- [{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {clip(p.get('text'), 120)}" + (' (사진 첨부)' if p.get('img') else '')
+        out.append(f"- [{p['at'][5:16].replace('T', ' ')}] {sns_who(cfg, p['acct'])}: {clip(sns_text(cfg, p), 140)}" + (' (사진 첨부)' if p.get('img') else '')
                    + (' (네가 좋아요 누름)' if p.get('ai_liked') else '') + (f' ({u}이(가) 좋아요 누름)' if p.get('liked') and p['acct'] != 'me' else ''))
         for r in (p.get('replies') or [])[-2:]:
             out.append(f"    ↳ {sns_who(cfg, r['acct'])}: {clip(r.get('text'), 80)}")
@@ -1386,11 +1406,14 @@ def make_sns_reply(store, cfg, sns, quiet=False):
             except OSError:
                 print('[SNS 사진 못 읽음]')
         owner = p['acct']
-        rule = (f"이 글은 {u}이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해."
+        isrt = owner == 'me' and sns_text(cfg, p) != str(p.get('text') or '')
+        rule = (f"이 글은 {u}이(가) 다른 사람 글을 리트윗(알티)한 거야. 왜 퍼 왔을지 생각하면서 그 글 내용에 대한 네 반응을 댓글로 달아 (보통은 비계). 좋아요도 누를지 정해."
+                if isrt else
+                f"이 글은 {u}이(가) 쓴 글이야. 공계·비계 중 어울리는 계정으로 댓글을 달아 (보통은 비계, 다른 사람도 보는 걸 의식하면 공계). 좋아요도 누를지 정해."
                 if owner == 'me' else
                 f"이 글은 네 {'공계' if owner == 'pub' else '비계'} 글이고, {u}이(가) 댓글을 달았어. 같은 계정({owner})으로 답글을 달아.")
         prompt = (f"# 기억\n{memory(store)}\n\n# 최근 메신저 대화 (참고)\n{history(store, cfg, n=12, days=2)}\n\n"
-                  f"# 글\n{sns_who(cfg, owner)}: {p.get('text') or ''}" + (' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' if imgs else '') + f"\n{thread}\n\n"
+                  f"# 글\n{sns_who(cfg, owner)}: {sns_text(cfg, p)}" + (' (사진 첨부 — 함께 보낸 사진이 이 글의 사진이야. 사진을 보고 반응해)' if imgs else '') + f"\n{thread}\n\n"
                   f"# 할 일\n{rule}\n" + sns_bday_note(cfg) + "- 댓글은 짧게 1~2문장. 계정 분위기에 맞게.\n"
                   '- JSON만 출력: {"acct":"pub 또는 priv","text":"댓글","like":true 또는 false}')
         try:

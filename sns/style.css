@@ -164,3 +164,11 @@ main { height: 100%; display: flex; flex-direction: column; }
 .prof .meta { flex-wrap: wrap; }
 
 .nokey { display: block; width: calc(100% - 24px); margin: 8px 12px 0; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 12px; background: none; color: var(--sub); font: inherit; font-size: 13px; text-align: center; }
+
+/* 리트윗 */
+.rtby { display: flex; align-items: center; gap: 4px; color: var(--sub); font-size: 13px; font-weight: 600; margin: 2px 0 4px; }
+.rti { width: 15px; height: 15px; flex: none; }
+.rtq { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.rtq .rth { display: flex; align-items: center; gap: 5px; color: var(--sub); font-size: 13px; margin-bottom: 4px; }
+.rtq .rth b { color: var(--text); }
+.rtq .txt { margin-top: 0; }
