@@ -358,6 +358,49 @@ def memory(store):
 
 # ---------------------------------------------------------------- 답을 말풍선으로
 PHOTO = re.compile(r'\(\s*사진\s*[:：]\s*([^()]+?)\s*\)')
+NARR_KW = re.compile(r'메시지[를와]|답장을|이모티콘을|머릿속|속으로|손끝|시선을|입꼬리|중얼|떠올[라린]|떠오[른르]|화면을|휴대폰을|폰을 (?:들|쥐|내려)|생각한다|느낀다')
+NARR_END = re.compile(r'(?:[는ㄴ]다|진다|한다|된다|긴다|있다|없다|겠다|였다|었다|았다|했다|이다|먼저다)[.…]*$')
+
+
+def narrated(cfg, text):
+    """답장이 말이 아니라 소설 같은 지문(속마음·행동 서술)인지 — 가벼운 모델이 가끔 이렇게 씀"""
+    lines = [x.strip() for x in str(text or '').split('\n') if x.strip() and not x.strip().startswith('#') and not PHOTO.fullmatch(x.strip())]
+    if not lines:
+        return False
+    u = re.escape(C(cfg, 'user_name'))
+    ends = sum(1 for x in lines if NARR_END.search(x)) / len(lines)
+    third = bool(re.search(u + r'(?:의|이가|가|를|을|은|는|에게)\s', text))
+    kw = len(NARR_KW.findall(text))
+    avg = sum(len(x) for x in lines) / len(lines)
+    return ends >= 0.5 and (third or kw >= 2 or (kw >= 1 and avg > 40))
+
+
+def speak(cfg, prompt, **kw):
+    """이브 답장 만들기 + 지문으로 쓰면 다시 쓰게 (한 번 더 → 그래도면 말로 바꿔 달라고)"""
+    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, **kw)
+    if not narrated(cfg, text):
+        return text, model
+    print(f'[지문 걸러냄] {model} 답이 속마음 서술이라 다시 써요')
+    a, u = C(cfg, 'ai_name'), C(cfg, 'user_name')
+    fix = fix_josa(f"\n\n# 주의\n- 방금 너는 소설처럼 3인칭 속마음·행동 서술을 썼어. 그건 보내면 안 돼. {a}이(가) {u}에게 메신저로 실제로 보내는 말만, "
+                   f"{a}의 말투로, 짧은 말풍선 1~3개로 써. '~한다/~했다' 같은 서술, {u}을(를) 3인칭으로 부르는 것, 행동 묘사 전부 금지.")
+    try:
+        t2, m2 = gemini(models(cfg, 'light'), system_prompt(cfg), prompt + fix, **dict(kw, images=kw.get('images')))
+    except SystemExit:
+        t2, m2 = '', model
+    if t2 and not narrated(cfg, t2):
+        return t2, m2
+    tags = '\n'.join(x for x in text.split('\n') if x.strip().startswith('#'))
+    conv = fix_josa(f"아래는 {a}의 속마음과 행동을 소설처럼 서술한 글이야. 이 상황에서 {a}이(가) {u}에게 메신저로 실제로 보낼 말만, {a}의 말투로 "
+                    f"짧은 말풍선 1~3개(줄마다 하나)로 바꿔 써. 서술·지문·따옴표·이름표 없이 본문만.\n\n{t2 or text}")
+    try:
+        t3, m3 = gemini(models(cfg, 'light'), system_prompt(cfg), conv, temperature=0.7, think_level='low')
+        print('[지문 → 말로 바꿈]')
+        return t3 + ('\n' + tags if tags else ''), m3
+    except SystemExit:
+        return text, model
+
+
 def photo_in_rule(cfg):
     u = C(cfg, 'user_name')
     return fix_josa(f"\n- {u}이(가) 보낸 [사진을 보냄 — 사진 속: …]은 {u}이(가) 진짜로 찍어 보낸 사진이야. 괄호 안 설명을 사진에 찍힌 모습으로 보고, 사진을 직접 본 것처럼 반응해 (설명 글을 읽었다는 티 내지 말 것).")
@@ -722,8 +765,7 @@ def make_chat(store, cfg):
         prompt += fix_josa(f"\n- 이번 답장에서는 {u}의 메시지 중 네 마음이 제일 움직인 하나에 이모지 반응을 꼭 하나 달아. "
                            f"답장 맨 마지막 줄에 '#반응: 번호 이모지' 형식으로 (예: #반응: 2 🥲). 이모지는 ❤️ 🥲 😂 🥺 😮 👍 🔥 😢 중 그 말에 어울리는 것 하나.\n"
                            f"  방금 온 메시지 번호:\n{nums}")
-    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
-                         think_level=think(cfg, 'chat'), images=imgs)
+    text, model = speak(cfg, prompt, temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'), images=imgs)
     text, react = take_react(text, pending[-6:] if can_react else [])
     if can_react:
         print('반응 단 것: ' + (str(list(react.values())[0]) if react else '없음 (모델이 안 씀)'))
@@ -1034,8 +1076,7 @@ def make_nudge(store, cfg):
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {min(3, int(C(cfg, 'max_bubbles')))}줄.\n"
               f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}{rare_rule(cfg)}" + photo_in_rule(cfg))
     try:
-        text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt,
-                             temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
+        text, model = speak(cfg, prompt, temperature=float(C(cfg, 'temperature')), think_level=think(cfg, 'chat'))
     except SystemExit as e:                     # 매시간 도는 거라 실패해도 조용히 넘어감 (다음 시간에 다시)
         print('[선톡 건너뜀]', str(e).split('\n')[0])
         return None
